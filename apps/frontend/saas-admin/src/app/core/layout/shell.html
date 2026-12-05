@@ -1,0 +1,118 @@
+<a href="#main" class="skip-link">Skip to content</a>
+
+@if (navOpen()) {
+  <div class="fixed inset-0 z-40 bg-night/55 lg:hidden" (click)="navOpen.set(false)" aria-hidden="true"></div>
+}
+
+<aside id="sidebar" class="sidebar" [class.is-open]="navOpen()" aria-label="Main navigation">
+  <a routerLink="/dashboard" class="flex items-center gap-3 px-5 pt-6 pb-7" aria-label="DIWA AI Agents, go to dashboard">
+    <app-brand-mark [size]="40" />
+    <span class="leading-tight">
+      <span class="block font-display text-[1.25rem] font-semibold tracking-[0.04em] text-white">DIWA</span>
+      <span class="block text-xs text-[#9fb0d3]">AI Agents control panel</span>
+    </span>
+  </a>
+
+  <nav class="px-3">
+    <ul class="space-y-1">
+      @for (item of nav; track item.path) {
+        <li>
+          <a [routerLink]="item.path" routerLinkActive="is-active" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null" class="nav-link">
+            <i class="bi text-[1.05rem]" [class]="item.icon" aria-hidden="true"></i>
+            <span class="flex-1">{{ item.label }}</span>
+            @if (item.path === '/inbox' && inbox.unread() > 0) {
+              <span class="nav-badge">{{ inbox.unread() > 99 ? '99+' : inbox.unread() }}</span>
+              <span class="sr-only">unread messages</span>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <div class="mt-auto space-y-4 px-5 pb-6">
+    <a routerLink="/agents/new" class="btn btn-block border-0 bg-lime text-night hover:bg-[#c6f585]">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i> New agent
+    </a>
+    <p class="flex items-center gap-2 text-xs text-[#8495bb]">
+      <i class="bi bi-hdd-network" aria-hidden="true"></i>
+      <span class="truncate">API: {{ apiHost }}</span>
+    </p>
+  </div>
+</aside>
+
+<div class="flex min-h-dvh flex-col lg:pl-[var(--sidebar-width)]">
+  <header class="topbar">
+    <button
+      type="button"
+      class="btn btn-sm btn-ghost btn-square lg:hidden"
+      aria-controls="sidebar"
+      [attr.aria-expanded]="navOpen()"
+      (click)="toggleNav()"
+    >
+      <i class="bi bi-list text-xl" aria-hidden="true"></i>
+      <span class="sr-only">Open navigation</span>
+    </button>
+
+    <nav aria-label="Breadcrumb" class="min-w-0 flex-1">
+      <ol class="flex min-w-0 items-center gap-2 text-[0.9375rem]">
+        @if (detail()) {
+          <li><a [routerLink]="section().path" class="font-medium text-ink-2 hover:text-ink">{{ section().label }}</a></li>
+          <li aria-hidden="true" class="text-ink-3"><i class="bi bi-chevron-right text-xs"></i></li>
+          <li class="truncate font-semibold text-ink" aria-current="page">{{ detail() }}</li>
+        } @else {
+          <li class="font-semibold text-ink" aria-current="page">{{ section().label }}</li>
+        }
+      </ol>
+    </nav>
+
+    <div class="relative" data-user-menu>
+      <button
+        type="button"
+        class="flex items-center gap-2.5 rounded-xl py-1.5 pl-1.5 pr-2.5 hover:bg-mist"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="menuOpen()"
+        aria-controls="user-menu"
+        (click)="toggleMenu($event)"
+      >
+        <span class="grid size-8 place-items-center rounded-lg bg-harbor text-xs font-semibold text-white" aria-hidden="true">{{ userInitials() }}</span>
+        <span class="hidden max-w-[14rem] truncate text-sm font-medium sm:block">{{ auth.email() ?? 'Owner' }}</span>
+        <i class="bi bi-chevron-down text-xs text-ink-3" aria-hidden="true"></i>
+        <span class="sr-only">Account menu</span>
+      </button>
+      @if (menuOpen()) {
+        <div id="user-menu" role="menu" class="user-menu" aria-label="Account">
+          <div class="border-b border-line px-4 py-3">
+            <p class="truncate text-sm font-semibold">{{ auth.displayName() }}</p>
+            @if (auth.email(); as email) {
+              <p class="truncate text-xs text-ink-3">{{ email }}</p>
+            }
+            <p class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-live-ink">
+              <i class="bi bi-shield-check" aria-hidden="true"></i> Platform owner
+            </p>
+          </div>
+          <div class="p-1.5">
+            <a role="menuitem" routerLink="/system" class="menu-row"><i class="bi bi-activity" aria-hidden="true"></i> System status</a>
+            <button role="menuitem" type="button" class="menu-row w-full text-danger-ink" (click)="signOut()">
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </header>
+
+  @if (auth.apiIssue(); as issue) {
+    <div role="alert" class="flex items-start gap-3 border-b border-[#f3dcb0] bg-amber-wash px-4 py-3 text-sm text-amber-ink sm:px-6 lg:px-10">
+      <i class="bi bi-exclamation-triangle mt-0.5" aria-hidden="true"></i>
+      <p class="flex-1">{{ issue }} <a routerLink="/system" class="font-semibold underline">Check system status</a></p>
+      <button type="button" class="font-semibold underline" (click)="auth.apiIssue.set(null)">Dismiss</button>
+    </div>
+  }
+
+  <main id="main" tabindex="-1" class="flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-8">
+    <div class="mx-auto w-full max-w-[1240px]">
+      <router-outlet />
+    </div>
+  </main>
+</div>

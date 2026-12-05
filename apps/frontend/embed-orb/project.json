@@ -1,0 +1,95 @@
+{
+  "name": "embed-orb",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "app",
+  "sourceRoot": "apps/frontend/embed-orb/src",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/frontend/embed-orb",
+        "browser": "apps/frontend/embed-orb/src/main.ts",
+        "tsConfig": "apps/frontend/embed-orb/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/frontend/embed-orb/public"
+          }
+        ],
+        "styles": [
+          "apps/frontend/embed-orb/src/styles.scss"
+        ]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "fileReplacements": [
+            {
+              "replace": "apps/frontend/embed-orb/src/environments/environment.ts",
+              "with": "apps/frontend/embed-orb/src/environments/environment.prod.ts"
+            }
+          ]
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "port": 4500
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "embed-orb:build:production"
+        },
+        "development": {
+          "buildTarget": "embed-orb:build:development"
+        }
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": [
+        "build"
+      ],
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "embed-orb:build",
+        "port": 4500,
+        "staticFilePath": "dist/apps/frontend/embed-orb/browser",
+        "spa": true
+      }
+    }
+  }
+}

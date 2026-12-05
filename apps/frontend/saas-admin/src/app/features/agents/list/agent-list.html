@@ -1,0 +1,166 @@
+<app-page-header title="Agents" description="Every agent you run, where it is live, and what it knows.">
+  <a routerLink="/agents/new" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New agent</a>
+</app-page-header>
+
+<!-- Filters: one row above the content they scope -->
+<div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end" role="search">
+  <div class="field flex-1">
+    <label for="agent-search" class="sr-only">Search agents</label>
+    <label class="input w-full">
+      <i class="bi bi-search text-ink-3" aria-hidden="true"></i>
+      <input
+        id="agent-search"
+        type="search"
+        class="grow"
+        placeholder="Search by name, slug, description or category"
+        [value]="searchText()"
+        (input)="onSearch($any($event.target).value)"
+      />
+    </label>
+  </div>
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:flex">
+    <div class="field">
+      <label for="agent-status" class="field-label text-xs text-ink-2">Status</label>
+      <select id="agent-status" class="select lg:w-40" [value]="query().status ?? ''" (change)="patch({ status: $any($event.target).value, page: 1 })">
+        <option value="">All statuses</option>
+        <option value="ACTIVE">Active</option>
+        <option value="INACTIVE">Inactive</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="agent-category" class="field-label text-xs text-ink-2">Category</label>
+      <select id="agent-category" class="select lg:w-48" [value]="query().category ?? ''" (change)="patch({ category: $any($event.target).value, page: 1 })">
+        <option value="">All categories</option>
+        @for (c of categories(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="agent-sort" class="field-label text-xs text-ink-2">Sort by</label>
+      <select id="agent-sort" class="select lg:w-48" [value]="query().sort ?? 'updatedAt'" (change)="patch({ sort: $any($event.target).value, page: 1 })">
+        @for (o of sortOptions; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+    </div>
+  </div>
+</div>
+
+@if (error(); as message) {
+  <app-error-state title="Couldn't load agents" [message]="message" (retry)="reload()" />
+} @else if (!result() && loading()) {
+  <app-skeleton variant="table" [rows]="6" />
+} @else if (result(); as page) {
+  @if (page.total === 0) {
+    <div class="panel">
+      @if (hasFilters()) {
+        <app-empty-state icon="bi-funnel" title="No agents match these filters" message="Try a different search term, or clear the filters to see every agent.">
+          <button type="button" class="btn btn-quiet btn-sm" (click)="clearFilters()">Clear filters</button>
+        </app-empty-state>
+      } @else {
+        <app-empty-state icon="bi-robot" title="No agents yet" message="Create an agent, give it instructions and knowledge, then test it before you put it live.">
+          <a routerLink="/agents/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Create your first agent</a>
+        </app-empty-state>
+      }
+    </div>
+  } @else {
+    <div class="panel overflow-visible transition-opacity" [class.opacity-60]="loading()" [attr.aria-busy]="loading()">
+      <div class="overflow-x-auto">
+        <table class="data-table min-w-[56rem]">
+          <caption class="sr-only">Agents, {{ page.total }} in total</caption>
+          <thead>
+            <tr>
+              <th scope="col">Agent</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="hidden xl:table-cell">Model</th>
+              <th scope="col">Where it's live</th>
+              <th scope="col" class="text-right">Knowledge</th>
+              <th scope="col" class="text-right">Chats</th>
+              <th scope="col">Updated</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (agent of page.items; track agent.id) {
+              <tr>
+                <td class="max-w-[20rem]">
+                  <div class="flex items-center gap-3">
+                    <app-agent-avatar [name]="agent.name" [url]="agent.avatarUrl" [color]="agent.primaryColor" [size]="38" />
+                    <div class="min-w-0">
+                      <a [routerLink]="['/agents', agent.id]" class="block truncate font-semibold text-ink hover:text-signal-ink">{{ agent.name }}</a>
+                      <p class="truncate text-xs text-ink-3">
+                        @if (agent.category) {
+                          {{ agent.category }}
+                        } @else {
+                          No category
+                        }
+                        @if (agent.voiceEnabled) {
+                          <span class="ml-1.5 inline-flex items-center gap-0.5 text-live-ink"><i class="bi bi-mic-fill" aria-hidden="true"></i> Voice</span>
+                        }
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td><app-agent-status [status]="agent.status" /></td>
+                <td class="hidden text-ink-2 xl:table-cell">{{ modelLabel(agent.model) }}</td>
+                <td><app-target-signals [targets]="agent.deployment" /></td>
+                <td class="num text-right text-ink-2">{{ agent.counts.knowledgeSources }}</td>
+                <td class="num text-right text-ink-2">{{ agent.counts.conversations }}</td>
+                <td class="whitespace-nowrap text-ink-3" [attr.title]="agent.updatedAt">{{ agent.updatedAt | relativeTime }}</td>
+                <td class="text-right">
+                  <div class="relative flex items-center justify-end gap-1" data-row-menu>
+                    <a [routerLink]="['/agents', agent.id, 'basics']" class="btn btn-ghost btn-sm" [attr.aria-label]="'Edit ' + agent.name">Edit</a>
+                    <a [routerLink]="['/agents', agent.id, 'playground']" class="btn btn-ghost btn-sm" [attr.aria-label]="'Test ' + agent.name">Test</a>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm btn-square"
+                      aria-haspopup="menu"
+                      [attr.aria-expanded]="openMenu() === agent.id"
+                      [attr.aria-label]="'More actions for ' + agent.name"
+                      [disabled]="busyId() === agent.id"
+                      (click)="toggleMenu($event, agent.id)"
+                    >
+                      @if (busyId() === agent.id) {
+                        <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+                      } @else {
+                        <i class="bi bi-three-dots" aria-hidden="true"></i>
+                      }
+                    </button>
+                    @if (openMenu() === agent.id) {
+                      <div role="menu" [style.top.px]="menuPos().top" [style.left.px]="menuPos().left" class="fixed z-50 w-52 rounded-xl border border-line bg-white p-1.5 text-left shadow-[0_18px_40px_-18px_rgba(11,21,48,0.35)]">
+                        <button role="menuitem" type="button" class="row-menu-item" (click)="toggleStatus(agent)">
+                          <i class="bi" [class]="agent.status === 'ACTIVE' ? 'bi-pause-circle' : 'bi-play-circle'" aria-hidden="true"></i>
+                          {{ agent.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}
+                        </button>
+                        <button role="menuitem" type="button" class="row-menu-item" (click)="duplicate(agent)">
+                          <i class="bi bi-copy" aria-hidden="true"></i> Duplicate
+                        </button>
+                        <a role="menuitem" [routerLink]="['/agents', agent.id, 'deployment']" class="row-menu-item">
+                          <i class="bi bi-broadcast" aria-hidden="true"></i> Deployment
+                        </a>
+                        <button role="menuitem" type="button" class="row-menu-item text-danger-ink" (click)="remove(agent)">
+                          <i class="bi bi-trash3" aria-hidden="true"></i> Delete
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="border-t border-line px-4">
+        <app-pagination
+          [page]="page.page"
+          [pageSize]="page.pageSize"
+          [total]="page.total"
+          [totalPages]="page.totalPages"
+          noun="agents"
+          (pageChange)="patch({ page: $event })"
+        />
+      </div>
+    </div>
+  }
+}

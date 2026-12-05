@@ -1,0 +1,745 @@
+/* You can add global styles to this file, and also import other style files */
+/* You can add global styles to this file, and also import other style files */
+@import "bootstrap-icons/font/bootstrap-icons";
+@import "tailwindcss";
+@plugin "daisyui";
+
+:root {
+  /* Your core application colors */
+  --background: #f9fafb;
+  --foreground: #152946;
+  --main-color: #152946;
+
+  /* DaisyUI specific overrides to ensure "base" is white/light */
+  --b1: 100% 0 0; /* oklch for white */
+  --bc: 15% 0.05 260; /* oklch for dark text */
+
+  /* UI Element variables from your original snippet */
+  --card: #ffffff;
+  --primary: #152946;
+  --primary-foreground: #ffffff;
+  --secondary: oklch(0.95 0.0058 264.53);
+  --muted: #ececf0;
+  --muted-foreground: #717182;
+  --accent: #8b5cf6;
+  --border: rgba(0, 0, 0, 0.1);
+  --ring: oklch(0.708 0 0);
+  --radius: 0.625rem;
+
+  /* Sidebar specific variables */
+  --sidebar: #152946;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #8b5cf6;
+  --sidebar-border: #1e3a5f;
+  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: #1e3a5f;
+  --sidebar-accent-foreground: #ffffff;
+}
+
+/* 3. Dark Mode Overrides */
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --main-color: #f9fafb;
+
+  --card: oklch(0.145 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.269 0 0);
+  --border: oklch(0.269 0 0);
+
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-border: oklch(0.269 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+
+  --b1: 15% 0 0;
+}
+
+/* 4. Tailwind Theme Mapping (Enables classes like bg-sidebar-primary) */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-main: var(--main-color);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+
+  /* Mapping Sidebar for bg-sidebar, bg-sidebar-primary, etc. */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+
+  --radius-lg: var(--radius);
+}
+
+/* 5. Custom Variant for Dark Mode */
+@custom-variant dark (&:is(.dark *));
+
+/* 6. Global Base Styles */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    /* Use the font you imported */
+    font-family: Roboto, sans-serif;
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  .card, .modal-box {
+    @apply bg-white text-main;
+  }
+
+  td:last-child {
+    overflow: visible !important;
+  }
+}
+
+@layer components {
+  /* This ensures the active state wins over the base 'text-sidebar-foreground/80' */
+  .active-link {
+    @apply bg-sidebar-accent text-sidebar-accent-foreground;
+  }
+}
+
+/* ============ Scroll-triggered animation ============ */
+.anim-hidden {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.65s cubic-bezier(0.4, 0, 0.2, 1), transform 0.65s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.anim-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ============ Custom keyframes ============ */
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-12px); }
+}
+
+@keyframes pulse-orb {
+  0%, 100% { opacity: 0.25; transform: scale(1); }
+  50%       { opacity: 0.5;  transform: scale(1.08); }
+}
+
+@keyframes waveform {
+  0%, 100% { height: 6px;  }
+  50%       { height: 22px; }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+.animate-float-slow  { animation: float-slow  6s ease-in-out infinite; }
+.animate-pulse-orb   { animation: pulse-orb   4s ease-in-out infinite; }
+.animate-waveform    { animation: waveform    1.2s ease-in-out infinite; }
+.animate-fade-in-up  { animation: fadeInUp    0.5s ease both; }
+/* ============ ALLY site base ============ */
+html {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background-color: #f6f7fc;
+  color: #202b49;
+  scroll-behavior: smooth;
+  /* Anchored sections clear the sticky header. */
+  scroll-padding-top: 84px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* ============ ALLY motion (shared by the demo pages) ============ */
+.fx-reveal {
+  opacity: 0;
+  transform: translateY(26px) scale(0.98);
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms),
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms);
+}
+.fx-reveal.fx-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Hero entrance, staggered by --i. */
+.fx-rise {
+  animation: fx-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+@keyframes fx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+/* Drifting colour blobs behind a section. */
+.fx-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fx-aurora i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.55;
+  animation: fx-drift 16s ease-in-out infinite alternate;
+}
+.fx-aurora i:nth-child(1) {
+  top: -120px;
+  right: 8%;
+  width: 420px;
+  height: 420px;
+  background: #c9dbff;
+}
+.fx-aurora i:nth-child(2) {
+  bottom: -160px;
+  left: -60px;
+  width: 380px;
+  height: 380px;
+  background: #c8f1e2;
+  animation-duration: 20s;
+}
+.fx-aurora i:nth-child(3) {
+  top: 30%;
+  left: 40%;
+  width: 260px;
+  height: 260px;
+  background: #e6dcff;
+  opacity: 0.4;
+  animation-duration: 24s;
+}
+@keyframes fx-drift {
+  to {
+    transform: translate(60px, 40px) scale(1.15);
+  }
+}
+
+/* Faint dot grid that slowly pans. */
+.fx-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(#1e234014 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at 50% 40%, #000 30%, transparent 75%);
+  animation: fx-pan 40s linear infinite;
+}
+@keyframes fx-pan {
+  to {
+    background-position: 220px 110px;
+  }
+}
+
+/* Gradient text that slowly shimmers. */
+.fx-shimmer {
+  background: linear-gradient(90deg, #2f6fe0, #2bb594, #7ad0ff, #2f6fe0);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: fx-shimmer 8s ease-in-out infinite;
+}
+@keyframes fx-shimmer {
+  50% {
+    background-position: 100% 0;
+  }
+}
+
+/* Gentle hover float. */
+.fx-float {
+  animation: fx-float 6s ease-in-out infinite;
+}
+@keyframes fx-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+/* Live sound bars. */
+.fx-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+.fx-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(#3cc6a0, #2f6fe0);
+  animation: fx-eq 1s ease-in-out infinite;
+}
+.fx-eq i:nth-child(2) { animation-delay: 0.15s; }
+.fx-eq i:nth-child(3) { animation-delay: 0.3s; }
+.fx-eq i:nth-child(4) { animation-delay: 0.45s; }
+.fx-eq i:nth-child(5) { animation-delay: 0.6s; }
+@keyframes fx-eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+/* Endless horizontal scroll; the content is duplicated in the markup. */
+.fx-marquee {
+  display: flex;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.fx-marquee > div {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding-right: 10px;
+  animation: fx-marquee 40s linear infinite;
+}
+.fx-marquee.reverse > div {
+  animation-direction: reverse;
+}
+.fx-marquee:hover > div {
+  animation-play-state: paused;
+}
+@keyframes fx-marquee {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+/* Spinning gradient halo behind a logo. */
+.fx-halo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.fx-halo::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  z-index: 0;
+  border-radius: 50%;
+  background: conic-gradient(#2f6fe0, #3cc6a0, #b6f06a, #2f6fe0);
+  filter: blur(14px);
+  opacity: 0.7;
+  animation: fx-spin 6s linear infinite;
+}
+.fx-halo > * {
+  position: relative;
+}
+@keyframes fx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-rise,
+  .fx-aurora i,
+  .fx-grid,
+  .fx-shimmer,
+  .fx-float,
+  .fx-eq i,
+  .fx-marquee > div,
+  .fx-halo::before {
+    animation: none !important;
+  }
+  .fx-marquee {
+    mask-image: none;
+  }
+  .fx-marquee > div {
+    flex-wrap: wrap;
+  }
+  .fx-marquee > div[aria-hidden='true'] {
+    display: none;
+  }
+}
+
+/* ==================================================================
+   Portfolio site: tokens and shared building blocks.
+   Global helpers are prefixed `pf-` so they never collide with
+   Tailwind utilities or DaisyUI component classes.
+   ================================================================== */
+:root {
+  --pf-paper: #f6f7fc;
+  --pf-surface: #ffffff;
+  --pf-ink: #202b49;
+  --pf-navy: #152946;
+  --pf-night: #0b1530;
+  --pf-blue: #2f6fe0;
+  --pf-teal: #3cc6a0;
+  --pf-lime: #b6f06a;
+  --pf-muted: #56627f;
+  --pf-line: #e2e6f1;
+  --pf-wash: #eef2fb;
+  --pf-diwa: linear-gradient(120deg, #2f6fe0 0%, #3cc6a0 58%, #b6f06a 100%);
+  --pf-display: 'Outfit', 'DM Sans', system-ui, sans-serif;
+  --pf-shell: min(1200px, calc(100% - 2.5rem));
+  --pf-radius-lg: 1.75rem;
+  --pf-radius: 1.25rem;
+  --pf-radius-sm: 0.75rem;
+  --pf-shadow: 0 1px 2px rgb(21 41 70 / 0.04), 0 12px 32px -18px rgb(21 41 70 / 0.18);
+}
+
+body {
+  background: var(--pf-paper);
+  color: var(--pf-ink);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--pf-display);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--pf-navy);
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+::selection {
+  background: #cfe0ff;
+  color: var(--pf-navy);
+}
+
+:focus-visible {
+  outline: 3px solid var(--pf-blue);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+#main:focus {
+  outline: none;
+}
+
+.pf-skip {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--pf-navy);
+  color: #fff;
+  font-weight: 600;
+  transform: translateY(-160%);
+  transition: transform 0.2s;
+}
+.pf-skip:focus {
+  transform: none;
+}
+
+/* Layout */
+.pf-shell {
+  width: var(--pf-shell);
+  margin-inline: auto;
+}
+.pf-section {
+  position: relative;
+  padding-block: clamp(4.5rem, 9vw, 7.5rem);
+}
+.pf-rail {
+  display: grid;
+  gap: 2.5rem;
+}
+@media (min-width: 960px) {
+  .pf-rail {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: clamp(3rem, 6vw, 6rem);
+  }
+  .pf-rail__head {
+    position: sticky;
+    top: 7rem;
+    align-self: start;
+  }
+}
+.pf-heading {
+  font-size: clamp(2.1rem, 1.5rem + 2.2vw, 3rem);
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+.pf-lead {
+  max-width: 44ch;
+  margin-top: 1rem;
+  color: var(--pf-muted);
+}
+.pf-subhead {
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+
+/* Buttons */
+.pf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 3rem;
+  padding: 0 1.35rem;
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+  font: 600 0.975rem/1 'DM Sans', system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.pf-button:hover {
+  transform: translateY(-1px);
+}
+.pf-button:active {
+  transform: none;
+}
+.pf-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.pf-button--primary {
+  background: var(--pf-navy);
+  color: #fff;
+  box-shadow: 0 10px 24px -14px rgb(21 41 70 / 0.7);
+}
+.pf-button--primary:hover:not(:disabled) {
+  background: var(--pf-blue);
+}
+.pf-button--ghost {
+  background: var(--pf-surface);
+  border-color: var(--pf-line);
+  color: var(--pf-navy);
+}
+.pf-button--ghost:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--pf-blue) 50%, transparent);
+  color: var(--pf-blue);
+}
+.pf-button--sm {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+}
+
+/* Chips and tags */
+.pf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 999px;
+  background: var(--pf-surface);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--pf-ink);
+}
+.pf-chip > i {
+  color: var(--pf-blue);
+}
+.pf-tag {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.45rem;
+  background: var(--pf-wash);
+  color: #34406a;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.pf-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--pf-teal);
+  box-shadow: 0 0 0 4px rgb(60 198 160 / 0.2);
+}
+.pf-dot--lime {
+  background: var(--pf-lime);
+  box-shadow: 0 0 0 4px rgb(182 240 106 / 0.18);
+}
+
+/* Surfaces */
+.pf-panel {
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-radius);
+  background: var(--pf-surface);
+}
+
+/* Check-marked lists */
+.pf-checks {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-checks > li {
+  position: relative;
+  padding-left: 1.6rem;
+  color: var(--pf-muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.pf-checks > li::before {
+  content: '';
+  position: absolute;
+  top: 0.5em;
+  left: 0.15rem;
+  width: 0.7rem;
+  height: 0.4rem;
+  border-bottom: 2px solid var(--pf-teal);
+  border-left: 2px solid var(--pf-teal);
+  transform: rotate(-45deg);
+}
+
+/* Inline text links */
+.pf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--pf-blue);
+  text-underline-offset: 3px;
+}
+.pf-link:hover {
+  text-decoration: underline;
+}
+
+/* Loading placeholders */
+.pf-skeleton {
+  border-radius: 0.5rem;
+  background: linear-gradient(90deg, #e9edf6 25%, #f4f6fb 40%, #e9edf6 60%);
+  background-size: 300% 100%;
+  animation: pf-skeleton 1.4s ease-in-out infinite;
+}
+@keyframes pf-skeleton {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* Assistant replies are rendered as HTML ([innerHTML]), so they are styled globally. */
+.pf-rich > * + * {
+  margin-top: 0.6em;
+}
+.pf-rich ul,
+.pf-rich ol {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.pf-rich ul {
+  list-style: disc;
+}
+.pf-rich ol {
+  list-style: decimal;
+}
+.pf-rich li + li {
+  margin-top: 0.25em;
+}
+.pf-rich strong {
+  font-weight: 600;
+  color: #fff;
+}
+.pf-rich code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.35em;
+  background: rgb(255 255 255 / 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+.pf-rich a {
+  color: #9cc3ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.pf-rich a:hover {
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-skeleton {
+    animation: none;
+  }
+  .pf-button,
+  .pf-button:hover,
+  .pf-skip {
+    transition: none;
+    transform: none;
+  }
+  .fx-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Streaming caret at the end of the reply being written. */
+.pf-rich.is-streaming > :last-child:not(ul, ol)::after,
+.pf-rich.is-streaming > :is(ul, ol):last-child > li:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 1.05em;
+  margin-left: 0.15em;
+  border-radius: 2px;
+  background: var(--pf-teal);
+  vertical-align: -0.15em;
+  animation: pf-caret 1s steps(2, start) infinite;
+}
+@keyframes pf-caret {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-rich.is-streaming > :last-child:not(ul, ol)::after,
+  .pf-rich.is-streaming > :is(ul, ol):last-child > li:last-child::after {
+    animation: none;
+  }
+}

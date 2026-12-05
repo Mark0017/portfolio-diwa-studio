@@ -1,0 +1,187 @@
+<a
+  routerLink="/conversations"
+  queryParamsHandling="preserve"
+  class="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink"
+>
+  <i class="bi bi-arrow-left" aria-hidden="true"></i> Conversations
+</a>
+
+@let detail = conversation();
+<app-page-header
+  title="Conversation"
+  [description]="detail?.agent?.name ?? null"
+>
+  @if (detail) {
+    <button
+      type="button"
+      class="btn btn-quiet text-danger-ink"
+      [disabled]="deleting()"
+      (click)="remove(detail.id)"
+    >
+      <i class="bi bi-trash3" aria-hidden="true"></i> Delete conversation
+    </button>
+  }
+</app-page-header>
+
+@if (error(); as failure) {
+  <app-error-state
+    [title]="
+      failure.notFound
+        ? 'Conversation not found'
+        : 'Couldn’t load the conversation'
+    "
+    [message]="failure.message"
+    [retryable]="!failure.notFound"
+    (retry)="reload()"
+  />
+} @else if (detail) {
+  <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <section class="panel min-w-0" aria-labelledby="transcript-title">
+      <div class="panel-head">
+        <h2 id="transcript-title" class="panel-title">Transcript</h2>
+        <span class="text-sm text-ink-3">
+          {{ detail.messageCount | num }}
+          {{ detail.messageCount === 1 ? 'message' : 'messages' }}
+        </span>
+      </div>
+      @if (detail.messages.length === 0) {
+        <app-empty-state
+          [compact]="true"
+          icon="bi-chat-left-text"
+          title="No messages recorded"
+        />
+      } @else {
+        <ol class="space-y-5 p-4 sm:p-6">
+          @for (message of detail.messages; track message.id) {
+            <li>
+              <article
+                class="min-w-0 max-w-[92%] rounded-xl border border-line p-4 text-sm sm:max-w-[85%]"
+                [class.ml-auto]="message.role === 'USER'"
+                [class.bg-signal-wash]="message.role === 'USER'"
+                [class.bg-mist]="message.role === 'ASSISTANT'"
+              >
+                <header
+                  class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+                >
+                  <h3 class="font-sans text-sm font-semibold">
+                    {{
+                      message.role === 'USER' ? 'Visitor' : detail.agent.name
+                    }}
+                  </h3>
+                  <time
+                    class="text-xs text-ink-3"
+                    [attr.datetime]="message.createdAt"
+                    >{{ message.createdAt | dateTime }}</time
+                  >
+                </header>
+                @if (message.role === 'ASSISTANT') {
+                  <app-rich-text [text]="message.content" />
+                } @else {
+                  <p class="whitespace-pre-wrap wrap-anywhere">
+                    {{ message.content }}
+                  </p>
+                }
+                @if (hasMetadata(message.metadata)) {
+                  <div class="mt-3 flex flex-wrap items-center gap-2">
+                    @if (message.metadata?.fallback) {
+                      <app-status-pill tone="warn" label="Fallback response" />
+                    }
+                    @if (
+                      message.metadata?.partial || message.metadata?.interrupted
+                    ) {
+                      <app-status-pill tone="warn" label="Interrupted" />
+                    }
+                    <details class="min-w-0 basis-full text-xs text-ink-2">
+                      <summary class="cursor-pointer font-medium">
+                        Message metadata
+                      </summary>
+                      <pre
+                        class="mt-2 max-h-64 overflow-auto rounded-lg border border-line bg-white p-3 whitespace-pre-wrap wrap-anywhere"
+                      ><code>{{ message.metadata | json }}</code></pre>
+                    </details>
+                  </div>
+                }
+              </article>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+
+    <aside class="panel min-w-0" aria-labelledby="conversation-details-title">
+      <div class="panel-head">
+        <h2 id="conversation-details-title" class="panel-title">
+          Conversation details
+        </h2>
+      </div>
+      <div class="panel-body space-y-5">
+        <a
+          [routerLink]="['/agents', detail.agent.id]"
+          class="flex items-center gap-3 rounded-sm font-semibold hover:text-signal-ink"
+        >
+          <app-agent-avatar
+            [name]="detail.agent.name"
+            [url]="detail.agent.avatarUrl"
+            [size]="36"
+          />
+          <span class="wrap-anywhere">{{ detail.agent.name }}</span>
+        </a>
+        <dl class="space-y-3 text-sm">
+          <div>
+            <dt class="text-ink-3">Source</dt>
+            <dd>{{ sourceLabels[detail.source] }}</dd>
+          </div>
+          <div>
+            <dt class="text-ink-3">Channel</dt>
+            <dd>{{ detail.channel === 'VOICE' ? 'Voice' : 'Text' }}</dd>
+          </div>
+          <div>
+            <dt class="text-ink-3">Started</dt>
+            <dd>
+              <time [attr.datetime]="detail.createdAt">{{
+                detail.createdAt | dateTime
+              }}</time>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-ink-3">Last activity</dt>
+            <dd>
+              <time [attr.datetime]="detail.lastMessageAt">{{
+                detail.lastMessageAt | dateTime
+              }}</time>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-ink-3">Tokens used</dt>
+            <dd class="num">{{ detail.usage.totalTokens | num }}</dd>
+          </div>
+          @if (detail.channel === 'VOICE' || detail.usage.audioSeconds > 0) {
+            <div>
+              <dt class="text-ink-3">Audio usage</dt>
+              <dd class="num">{{ detail.usage.audioSeconds | num }} s</dd>
+            </div>
+          }
+          <div>
+            <dt class="text-ink-3">Origin</dt>
+            <dd class="wrap-anywhere">{{ detail.origin || 'Unavailable' }}</dd>
+          </div>
+          @if (detail.userAgent) {
+            <div>
+              <dt class="text-ink-3">User agent</dt>
+              <dd class="wrap-anywhere">{{ detail.userAgent }}</dd>
+            </div>
+          }
+          <div>
+            <dt class="text-ink-3">Conversation ID</dt>
+            <dd class="font-mono text-xs wrap-anywhere">{{ detail.id }}</dd>
+          </div>
+        </dl>
+      </div>
+    </aside>
+  </div>
+} @else {
+  <div class="panel panel-body" role="status" aria-busy="true">
+    <span class="sr-only">Loading conversation…</span>
+    <app-skeleton [rows]="6" />
+  </div>
+}

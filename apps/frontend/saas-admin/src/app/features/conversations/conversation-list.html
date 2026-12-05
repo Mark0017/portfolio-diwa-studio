@@ -1,0 +1,184 @@
+<app-page-header
+  title="Conversations"
+  description="Review text and voice conversations across your agents."
+/>
+
+<div class="mb-5 flex flex-wrap items-end gap-3">
+  <label class="field min-w-40 flex-1 sm:flex-none">
+    <span class="field-label">Agent</span>
+    <select
+      class="select w-full sm:max-w-64"
+      [ngModel]="filters().agentId"
+      (ngModelChange)="filter({ agentId: $event })"
+    >
+      <option value="">All agents</option>
+      @if (missingAgent()) {
+        <option [value]="filters().agentId">Selected agent</option>
+      }
+      @for (agent of agents(); track agent.id) {
+        <option [value]="agent.id">{{ agent.name }}</option>
+      }
+    </select>
+  </label>
+  <label class="field min-w-36 flex-1 sm:flex-none">
+    <span class="field-label">Source</span>
+    <select
+      class="select w-full"
+      [ngModel]="filters().source"
+      (ngModelChange)="filterSource($event)"
+    >
+      <option value="">All sources</option>
+      @for (source of sources; track source) {
+        <option [value]="source">{{ sourceLabels[source] }}</option>
+      }
+    </select>
+  </label>
+  <label class="field min-w-32 flex-1 sm:flex-none">
+    <span class="field-label">Channel</span>
+    <select
+      class="select w-full"
+      [ngModel]="filters().channel"
+      (ngModelChange)="filterChannel($event)"
+    >
+      <option value="">All channels</option>
+      <option value="TEXT">Text</option>
+      <option value="VOICE">Voice</option>
+    </select>
+  </label>
+  @if (hasFilters()) {
+    <button
+      type="button"
+      class="btn btn-ghost"
+      (click)="filter({ agentId: '', source: '', channel: '' })"
+    >
+      Clear filters
+    </button>
+  }
+</div>
+
+@if (agentsLoading()) {
+  <p class="mb-4 text-sm text-ink-3" role="status">Loading agent options…</p>
+} @else if (agentsError()) {
+  <p class="mb-4 text-sm text-ink-2" role="status">
+    Agent options are unavailable.
+    <button type="button" class="link-signal ml-1" (click)="loadAgents()">
+      Retry
+    </button>
+  </p>
+}
+
+@if (error(); as message) {
+  <app-error-state
+    title="Couldn't load conversations"
+    [message]="message"
+    (retry)="reload()"
+  />
+} @else if (loading()) {
+  <div class="panel panel-body" role="status" aria-busy="true">
+    <span class="sr-only">Loading conversations…</span>
+    <app-skeleton variant="table" />
+  </div>
+} @else if (result(); as page) {
+  @if (page.items.length === 0) {
+    <div class="panel">
+      @if (hasFilters()) {
+        <app-empty-state
+          icon="bi-funnel"
+          title="No conversations match these filters"
+          message="Change or clear the filters to see more conversations."
+        />
+      } @else {
+        <app-empty-state
+          icon="bi-chat-square-text"
+          title="No conversations yet"
+          message="Conversations appear here after someone chats with an agent."
+        />
+      }
+    </div>
+  } @else {
+    <div class="panel">
+      <div class="overflow-x-auto">
+        <table class="data-table min-w-[44rem]">
+          <caption class="sr-only">
+            Conversations, most recent activity first
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Conversation</th>
+              <th scope="col">Source</th>
+              <th scope="col">Channel</th>
+              <th scope="col" class="text-right">Messages</th>
+              <th scope="col">Last activity</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (conversation of page.items; track conversation.id) {
+              <tr>
+                <td class="w-1/2 max-w-0">
+                  <a
+                    [routerLink]="['/conversations', conversation.id]"
+                    queryParamsHandling="preserve"
+                    class="flex items-center gap-3 rounded-sm hover:text-signal-ink"
+                  >
+                    <app-agent-avatar
+                      [name]="conversation.agent.name"
+                      [url]="conversation.agent.avatarUrl"
+                      [size]="36"
+                    />
+                    <span class="min-w-0">
+                      <span class="block truncate font-semibold">{{
+                        conversation.agent.name
+                      }}</span>
+                      <span
+                        class="block truncate text-ink-2"
+                        [attr.title]="conversation.preview"
+                      >
+                        {{ conversation.preview || 'No visitor message' }}
+                      </span>
+                    </span>
+                  </a>
+                </td>
+                <td class="whitespace-nowrap text-ink-2">
+                  {{ sourceLabels[conversation.source] }}
+                </td>
+                <td class="whitespace-nowrap text-ink-2">
+                  <i
+                    class="bi mr-1"
+                    [class]="
+                      conversation.channel === 'VOICE'
+                        ? 'bi-mic'
+                        : 'bi-chat-left-text'
+                    "
+                    aria-hidden="true"
+                  ></i>
+                  {{ conversation.channel === 'VOICE' ? 'Voice' : 'Text' }}
+                </td>
+                <td class="num text-right text-ink-2">
+                  {{ conversation.messageCount | num }}
+                </td>
+                <td class="whitespace-nowrap text-ink-3">
+                  <time
+                    [attr.datetime]="conversation.lastMessageAt"
+                    [attr.title]="conversation.lastMessageAt | dateTime"
+                  >
+                    {{ conversation.lastMessageAt | relativeTime }}
+                  </time>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="border-t border-line px-4">
+        <app-pagination
+          [page]="page.page"
+          [pageSize]="page.pageSize"
+          [total]="page.total"
+          [totalPages]="page.totalPages"
+          noun="conversations"
+          (pageChange)="navigate({ page: $event })"
+        />
+      </div>
+    </div>
+  }
+}

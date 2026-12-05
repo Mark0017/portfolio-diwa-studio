@@ -1,0 +1,148 @@
+<section id="contact" class="pf-section" aria-labelledby="contact-title">
+  <div class="pf-shell layout">
+    <div class="info" appReveal>
+      <h2 id="contact-title" class="pf-heading">{{ copy.heading }}</h2>
+      <p class="pf-lead">{{ copy.intro }}</p>
+      <p class="avail"><span class="pf-dot" aria-hidden="true"></span>{{ profile.availability.detail }}</p>
+
+      <ul class="channels">
+        <li>
+          <a class="channel" [href]="'mailto:' + profile.email">
+            <span class="channel-icon" aria-hidden="true"><i class="bi bi-envelope"></i></span>
+            <span><span class="channel-label">Email</span><span class="channel-value">{{ profile.email }}</span></span>
+          </a>
+        </li>
+        @if (github) {
+          <li>
+            <a class="channel" [href]="github.href" target="_blank" rel="noopener noreferrer">
+              <span class="channel-icon" aria-hidden="true"><i class="bi bi-github"></i></span>
+              <span><span class="channel-label">GitHub</span><span class="channel-value">{{ github.handle }}</span></span>
+            </a>
+          </li>
+        }
+        @if (profile.phone; as phone) {
+          <li>
+            <a class="channel" [href]="phone.href">
+              <span class="channel-icon" aria-hidden="true"><i class="bi bi-telephone"></i></span>
+              <span><span class="channel-label">Phone</span><span class="channel-value">{{ phone.display }}</span></span>
+            </a>
+          </li>
+        }
+        <li>
+          <div class="channel">
+            <span class="channel-icon" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
+            <span><span class="channel-label">Location</span><span class="channel-value">{{ profile.location.full }}</span></span>
+          </div>
+        </li>
+      </ul>
+      <app-social-links label="Find me online" />
+    </div>
+
+    <div class="form-card pf-panel" appReveal [revealDelay]="100">
+      @if (status() === 'sent') {
+        <div class="sent" role="status">
+          <span class="sent-icon" aria-hidden="true"><i class="bi bi-check2"></i></span>
+          <h3 class="form-title">Message sent</h3>
+          <p>Thanks for reaching out. Your message is in my inbox, and I'll reply to {{ sentTo() }}.</p>
+          <button type="button" class="pf-button pf-button--ghost pf-button--sm" (click)="sendAnother()">
+            Send another message
+          </button>
+        </div>
+      } @else {
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate aria-labelledby="contact-form-title">
+          <h3 id="contact-form-title" class="form-title">Send me a message</h3>
+          <p class="form-note">All fields are required unless marked optional.</p>
+
+          <div class="row">
+            <div class="field" [class.invalid]="showError('name')">
+              <label for="contact-name">Name</label>
+              <input
+                id="contact-name"
+                type="text"
+                formControlName="name"
+                autocomplete="name"
+                [attr.maxlength]="limits.name"
+                [attr.aria-invalid]="showError('name')"
+                [attr.aria-describedby]="showError('name') ? 'contact-name-error' : null"
+              />
+              @if (showError('name')) {
+                <p id="contact-name-error" class="field-error">{{ errorFor('name') }}</p>
+              }
+            </div>
+            <div class="field" [class.invalid]="showError('email')">
+              <label for="contact-email">Email</label>
+              <input
+                id="contact-email"
+                type="email"
+                formControlName="email"
+                autocomplete="email"
+                inputmode="email"
+                [attr.maxlength]="limits.email"
+                [attr.aria-invalid]="showError('email')"
+                [attr.aria-describedby]="showError('email') ? 'contact-email-error' : null"
+              />
+              @if (showError('email')) {
+                <p id="contact-email-error" class="field-error">{{ errorFor('email') }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="field" [class.invalid]="showError('subject')">
+            <label for="contact-subject">Subject <span class="optional">(optional)</span></label>
+            <input
+              id="contact-subject"
+              type="text"
+              formControlName="subject"
+              [attr.maxlength]="limits.subject"
+              [attr.aria-invalid]="showError('subject')"
+              [attr.aria-describedby]="showError('subject') ? 'contact-subject-error' : null"
+            />
+            @if (showError('subject')) {
+              <p id="contact-subject-error" class="field-error">{{ errorFor('subject') }}</p>
+            }
+          </div>
+
+          <div class="field" [class.invalid]="showError('message')">
+            <label for="contact-message">Message</label>
+            <textarea
+              id="contact-message"
+              rows="6"
+              formControlName="message"
+              [attr.maxlength]="limits.message"
+              [attr.aria-invalid]="showError('message')"
+              [attr.aria-describedby]="showError('message') ? 'contact-message-error contact-message-count' : 'contact-message-count'"
+            ></textarea>
+            <div class="field-foot">
+              @if (showError('message')) {
+                <p id="contact-message-error" class="field-error">{{ errorFor('message') }}</p>
+              }
+              <p id="contact-message-count" class="count">
+                {{ form.controls.message.value.length }} / {{ limits.message }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Honeypot: off-screen and skipped by keyboard and autofill. Real visitors leave it empty. -->
+          <div class="trap" aria-hidden="true">
+            <label for="contact-website">Website</label>
+            <input id="contact-website" type="text" formControlName="website" tabindex="-1" autocomplete="off" />
+          </div>
+
+          @if (status() === 'error') {
+            <p class="form-error" role="alert">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ errorMessage() }}
+            </p>
+          }
+
+          <button type="submit" class="pf-button pf-button--primary submit" [disabled]="status() === 'sending'">
+            @if (status() === 'sending') {
+              <i class="bi bi-arrow-repeat spin" aria-hidden="true"></i>Sending
+            } @else {
+              <i class="bi bi-send" aria-hidden="true"></i>Send message
+            }
+          </button>
+        </form>
+      }
+    </div>
+  </div>
+</section>

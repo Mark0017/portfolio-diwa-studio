@@ -1,0 +1,45 @@
+<footer class="site-foot">
+  <div class="pf-shell">
+    <div class="foot-grid">
+      <div class="about">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">{{ profile.initials }}</span>
+          <span class="brand-name">{{ profile.name }}</span>
+        </a>
+        <p class="blurb">{{ blurb }}</p>
+        <app-social-links />
+      </div>
+
+      <nav aria-labelledby="footer-explore">
+        <h2 id="footer-explore" class="foot-title">Explore</h2>
+        <ul class="foot-links">
+          @for (link of links; track link.id) {
+            <li><a [href]="'#' + link.id">{{ link.label }}</a></li>
+          }
+        </ul>
+      </nav>
+
+      <div class="built">
+        <h2 class="foot-title">Built with {{ profile.brand }}</h2>
+        <img
+          class="banner"
+          ngSrc="images/diwa-banner.png"
+          width="1344"
+          height="756"
+          [alt]="profile.brand + ' logo'"
+        />
+        <p class="built-note">This site and its AI assistant run on my own AI agent platform, built with:</p>
+        <ul class="built-stack" aria-label="Technology stack">
+          @for (tech of stack; track tech) {
+            <li class="pf-tag">{{ tech }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+
+    <div class="legal">
+      <p>&copy; {{ year }} {{ profile.name }}. All rights reserved.</p>
+      <a class="pf-link" href="#top"><i class="bi bi-arrow-up" aria-hidden="true"></i>Back to top</a>
+    </div>
+  </div>
+</footer>

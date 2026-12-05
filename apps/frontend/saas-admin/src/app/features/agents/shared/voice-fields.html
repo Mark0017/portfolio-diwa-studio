@@ -1,0 +1,165 @@
+<div [formGroup]="group()">
+  <section class="form-section">
+    <div>
+      <h3 class="form-section-title">Voice conversations</h3>
+      <p class="form-section-text">Lets visitors talk to the agent through the voice orb. The agent uses the same instructions and knowledge as in chat.</p>
+    </div>
+    <div class="form-fields">
+      <label class="toggle-row !pt-0">
+        <span>
+          <span class="field-label block">Enable voice</span>
+          <span class="field-hint block">Required for the voice orb to go live. You can still test voice in the playground while it's off.</span>
+        </span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="enabled" />
+      </label>
+    </div>
+  </section>
+
+  <section class="form-section" [class.opacity-70]="!enabled()">
+    <div>
+      <h3 class="form-section-title">Model and voice</h3>
+      <p class="form-section-text">Which real-time model speaks, and in which voice.</p>
+    </div>
+    <div class="form-fields md:grid-cols-2">
+      <div class="field">
+        <label class="field-label" for="live-model">Live model</label>
+        <select id="live-model" class="select" formControlName="liveModel" aria-describedby="live-model-hint">
+          @for (model of catalog().live; track model.id) {
+            <option [value]="model.id">{{ model.label }}{{ model.stage === 'preview' ? ' (preview)' : '' }}{{ model.available === false ? ' - not available' : '' }}</option>
+          }
+        </select>
+        <p id="live-model-hint" class="field-hint">{{ liveModelDescription() ?? 'Native-audio model used for voice sessions.' }}</p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="voice-language">Language</label>
+        <select id="voice-language" class="select" formControlName="languageCode" aria-describedby="voice-language-hint">
+          <option value="">Auto (match the visitor)</option>
+          @for (lang of catalog().languages; track lang.code) {
+            <option [value]="lang.code">{{ lang.label }}</option>
+          }
+        </select>
+        <p id="voice-language-hint" class="field-hint">Auto lets the model reply in the language the visitor speaks.</p>
+      </div>
+
+      <fieldset class="field md:col-span-2">
+        <legend class="field-label mb-2">Voice</legend>
+        <div class="grid max-h-[18rem] grid-cols-2 gap-2 overflow-y-auto pr-1 scroll-thin sm:grid-cols-3 xl:grid-cols-5">
+          @for (voice of catalog().voices; track voice.name) {
+            <label class="choice-card !items-center !gap-2.5 !px-3 !py-2.5">
+              <input type="radio" class="radio radio-primary radio-xs" formControlName="voiceName" [value]="voice.name" />
+              <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold">{{ voice.name }}</span>
+                <span class="block truncate text-xs text-ink-3">{{ voice.style }}</span>
+              </span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="form-section" [class.opacity-70]="!enabled()">
+    <div>
+      <h3 class="form-section-title">Greeting</h3>
+      <p class="form-section-text">What the agent says when a voice session starts.</p>
+    </div>
+    <div class="form-fields">
+      <label class="toggle-row !pt-0">
+        <span>
+          <span class="field-label block">Speak a greeting</span>
+          <span class="field-hint block">The agent talks first instead of waiting for the visitor.</span>
+        </span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="speakGreeting" />
+      </label>
+      <div class="field">
+        <label class="field-label" for="voice-greeting">Spoken greeting <span class="optional">Optional</span></label>
+        <textarea id="voice-greeting" class="textarea" rows="2" formControlName="greetingText" placeholder="Hi, I'm here to help. What would you like to know?" aria-describedby="voice-greeting-hint"></textarea>
+        <p id="voice-greeting-hint" class="field-hint">Used when the agent speaks first. Leave it empty to use the chat greeting.</p>
+        @if (error('greetingText', 'Spoken greeting'); as message) {
+          <p class="field-error">{{ message }}</p>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section" [class.opacity-70]="!enabled()">
+    <div>
+      <h3 class="form-section-title">Turn taking</h3>
+      <p class="form-section-text">How the agent decides a visitor has started or finished speaking.</p>
+    </div>
+    <div class="form-fields md:grid-cols-2">
+      <label class="toggle-row !pt-0 md:col-span-2">
+        <span>
+          <span class="field-label block">Allow interruptions</span>
+          <span class="field-hint block">Visitors can talk over the agent to stop it mid-sentence.</span>
+        </span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="allowInterruptions" />
+      </label>
+      <div class="field">
+        <label class="field-label" for="start-sensitivity">Start-of-speech sensitivity</label>
+        <select id="start-sensitivity" class="select" formControlName="startSensitivity" aria-describedby="start-hint">
+          @for (s of sensitivities; track s[0]) {
+            <option [value]="s[0]">{{ s[1] }}</option>
+          }
+        </select>
+        <p id="start-hint" class="field-hint">High reacts to quieter speech but may pick up background noise.</p>
+      </div>
+      <div class="field">
+        <label class="field-label" for="end-sensitivity">End-of-speech sensitivity</label>
+        <select id="end-sensitivity" class="select" formControlName="endSensitivity" aria-describedby="end-hint">
+          @for (s of sensitivities; track s[0]) {
+            <option [value]="s[0]">{{ s[1] }}</option>
+          }
+        </select>
+        <p id="end-hint" class="field-hint">High ends the visitor's turn sooner after they pause.</p>
+      </div>
+      <div class="field">
+        <label class="field-label" for="silence-ms">Silence before replying <span class="optional">Optional</span></label>
+        <div class="flex items-center gap-2">
+          <input id="silence-ms" type="number" class="input w-32" min="200" max="3000" step="50" formControlName="silenceDurationMs" placeholder="Default" aria-describedby="silence-hint" />
+          <span class="text-sm text-ink-2">ms</span>
+        </div>
+        <p id="silence-hint" class="field-hint">200 to 3,000 ms of silence ends a turn. Leave empty for the model default.</p>
+        @if (error('silenceDurationMs', 'Silence duration'); as message) {
+          <p class="field-error">{{ message }}</p>
+        }
+      </div>
+      <div class="field">
+        <label class="field-label" for="max-minutes">Maximum session length</label>
+        <div class="flex items-center gap-2">
+          <input id="max-minutes" type="number" class="input w-24" min="1" max="15" step="1" formControlName="maxSessionMinutes" aria-describedby="max-minutes-hint" />
+          <span class="text-sm text-ink-2">minutes</span>
+        </div>
+        <p id="max-minutes-hint" class="field-hint">1 to 15 minutes. The server may enforce a lower global cap.</p>
+        @if (error('maxSessionMinutes', 'Session length'); as message) {
+          <p class="field-error">{{ message }}</p>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section" [class.opacity-70]="!enabled()">
+    <div>
+      <h3 class="form-section-title">Spoken style</h3>
+      <p class="form-section-text">Extra guidance that applies only when the agent speaks.</p>
+    </div>
+    <div class="form-fields">
+      <label class="toggle-row !pt-0">
+        <span>
+          <span class="field-label block">Show live transcript</span>
+          <span class="field-hint block">Displays what both sides say as text inside the orb.</span>
+        </span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="showTranscript" />
+      </label>
+      <div class="field">
+        <label class="field-label" for="voice-instructions">Voice instructions <span class="optional">Optional</span></label>
+        <textarea id="voice-instructions" class="textarea" rows="3" formControlName="voiceInstructions" placeholder="Speak in short sentences. Spell out email addresses slowly." aria-describedby="voice-instructions-hint"></textarea>
+        <p id="voice-instructions-hint" class="field-hint">Pace, length and pronunciation. Up to 2,000 characters.</p>
+        @if (error('voiceInstructions', 'Voice instructions'); as message) {
+          <p class="field-error">{{ message }}</p>
+        }
+      </div>
+    </div>
+  </section>
+</div>

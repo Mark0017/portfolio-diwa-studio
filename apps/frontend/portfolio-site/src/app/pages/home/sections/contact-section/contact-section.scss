@@ -1,0 +1,200 @@
+.layout {
+  display: grid;
+  gap: 3rem;
+}
+@media (min-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(3rem, 6vw, 5.5rem);
+    align-items: start;
+  }
+}
+.avail {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+  color: var(--pf-navy);
+  font-weight: 600;
+}
+.channels {
+  display: grid;
+  gap: 0.25rem;
+  margin: 2rem 0;
+  padding: 0;
+  list-style: none;
+}
+.channel {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.7rem 0.75rem 0.7rem 0;
+  border-radius: 0.9rem;
+}
+a.channel {
+  transition: background-color 0.2s;
+}
+a.channel:hover {
+  background: var(--pf-wash);
+}
+a.channel:hover .channel-value {
+  color: var(--pf-blue);
+}
+.channel-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-left: 0.25rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 0.8rem;
+  background: var(--pf-surface);
+  color: var(--pf-blue);
+}
+.channel-label {
+  display: block;
+  color: var(--pf-muted);
+  font-size: 0.8rem;
+}
+.channel-value {
+  display: block;
+  color: var(--pf-navy);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.form-card {
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border-radius: var(--pf-radius-lg);
+  box-shadow: var(--pf-shadow);
+}
+.form-title {
+  font-size: 1.5rem;
+}
+.form-note {
+  margin: 0.35rem 0 1.5rem;
+  color: var(--pf-muted);
+  font-size: 0.9rem;
+}
+.row {
+  display: grid;
+  gap: 0 1rem;
+}
+@media (min-width: 640px) {
+  .row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.field {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 1.1rem;
+}
+.field label {
+  color: var(--pf-navy);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.optional {
+  color: var(--pf-muted);
+  font-weight: 400;
+}
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #d3d9e8;
+  border-radius: 0.8rem;
+  background: var(--pf-paper);
+  color: var(--pf-ink);
+  font: inherit;
+  font-size: 1rem;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+.field textarea {
+  min-height: 9rem;
+  resize: vertical;
+}
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--pf-blue);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(47 111 224 / 0.15);
+  outline: none;
+}
+.field.invalid input,
+.field.invalid textarea {
+  border-color: #d0491f;
+}
+.field-error {
+  color: #b23c15;
+  font-size: 0.85rem;
+}
+.field-foot {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+.count {
+  margin-left: auto;
+  color: var(--pf-muted);
+  font-size: 0.8rem;
+}
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.form-error {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #f3c3ae;
+  border-radius: 0.8rem;
+  background: #fff4ee;
+  color: #8f3210;
+  font-size: 0.92rem;
+}
+.submit {
+  width: 100%;
+}
+@media (min-width: 640px) {
+  .submit {
+    width: auto;
+  }
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sent {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  padding: 1rem 0;
+}
+.sent-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  background: rgb(60 198 160 / 0.16);
+  color: #1d7f63;
+  font-size: 1.6rem;
+}
+.sent p {
+  color: var(--pf-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

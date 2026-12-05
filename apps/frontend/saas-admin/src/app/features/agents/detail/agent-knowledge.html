@@ -1,0 +1,207 @@
+<section class="panel min-w-0">
+  <div class="panel-head flex-wrap">
+    <div>
+      <h2 class="panel-title">Knowledge sources</h2>
+      @if (pending()) {
+        <p class="mt-1 text-xs text-ink-3" role="status">Processing sources. This list refreshes automatically.</p>
+      }
+    </div>
+    @if (!editor()) {
+      <div class="flex flex-wrap gap-2" aria-label="Add source">
+        @for (type of sourceTypes; track type) {
+          <button type="button" class="btn btn-sm btn-quiet" [disabled]="!!working()" (click)="add(type)">
+            <i class="bi" [class]="types[type].icon" aria-hidden="true"></i> Add {{ types[type].label }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (editor(); as editing) {
+    <form [formGroup]="form" class="border-b border-line bg-mist/60 p-4 sm:p-5" (ngSubmit)="save()" novalidate>
+      <fieldset class="min-w-0 space-y-4" [disabled]="!!working()">
+        <legend class="mb-3 font-display text-lg font-semibold">{{ editing.original ? 'Edit' : 'Add' }} {{ types[editing.type].label }}</legend>
+        <div class="field">
+          <label for="source-name" class="field-label">
+            Source name
+            @if (!editing.original && (editing.type === 'FILE' || editing.type === 'URL')) {
+              <span class="optional">Optional</span>
+            }
+          </label>
+          <input id="source-name" class="input" formControlName="name" maxlength="200" autocomplete="off" />
+        </div>
+
+        @switch (editing.type) {
+          @case ('TEXT') {
+            <div class="field">
+              <label for="source-text" class="field-label">Content</label>
+              <textarea id="source-text" class="textarea" rows="8" formControlName="content" maxlength="500000"></textarea>
+            </div>
+          }
+          @case ('FAQ') {
+            <div formArrayName="items" class="space-y-3">
+              @for (item of form.controls.items.controls; track item; let i = $index) {
+                <fieldset class="rounded-xl border border-line bg-white p-4" [formGroupName]="i">
+                  <legend class="px-1 text-sm font-semibold">Question {{ i + 1 }}</legend>
+                  <div class="grid gap-3">
+                    <div class="field">
+                      <label class="field-label" [for]="'faq-question-' + i">Question</label>
+                      <input class="input" [id]="'faq-question-' + i" formControlName="question" maxlength="1000" />
+                    </div>
+                    <div class="field">
+                      <label class="field-label" [for]="'faq-answer-' + i">Answer</label>
+                      <textarea class="textarea" [id]="'faq-answer-' + i" formControlName="answer" rows="3" maxlength="5000"></textarea>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-quiet w-fit text-danger-ink" [disabled]="form.controls.items.length <= 1"
+                      [attr.aria-label]="'Remove question ' + (i + 1)" (click)="removeFaq(i)">
+                      <i class="bi bi-trash3" aria-hidden="true"></i> Remove question
+                    </button>
+                  </div>
+                </fieldset>
+              }
+              <button type="button" class="btn btn-sm btn-quiet" [disabled]="form.controls.items.length >= 500" (click)="addFaq()">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add question
+              </button>
+            </div>
+          }
+          @case ('URL') {
+            <div class="field">
+              <label for="source-url" class="field-label">Page URL</label>
+              <input id="source-url" class="input" type="url" formControlName="url" maxlength="2000" placeholder="https://example.com/help" />
+            </div>
+          }
+          @case ('FILE') {
+            @if (editing.original; as original) {
+              <p class="break-all text-sm text-ink-2">{{ original.fileName || original.name }} · {{ original.fileSize | fileSize }}</p>
+            } @else {
+              <div class="field">
+                <label class="field-label" for="knowledge-file">Document</label>
+                <input #fileInput id="knowledge-file" class="file-input w-full" type="file" [accept]="acceptedFiles"
+                  aria-describedby="file-hint" (change)="selectFile(fileInput)" />
+                <p class="field-hint" id="file-hint">PDF, DOCX, TXT, Markdown, CSV, JSON or HTML up to 10 MB.</p>
+              </div>
+            }
+          }
+        }
+
+        @if (editing.original) {
+          <label class="toggle-row">
+            <span>
+              <span class="field-label">Use this source in answers</span>
+              <span class="field-hint block">Disable it to keep the source while excluding it from retrieval.</span>
+            </span>
+            <input type="checkbox" class="toggle toggle-primary" formControlName="enabled" />
+          </label>
+        }
+
+        @if (editorError(); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+        @if (uploadProgress() !== null && working() === 'save') {
+          <progress class="progress progress-primary w-full" [value]="uploadProgress()" max="100" aria-label="Document upload progress"></progress>
+        }
+
+        <div class="flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-sm btn-primary" [disabled]="detail.busy()">
+            @if (working() === 'save') {
+              <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> Saving…
+            } @else {
+              {{ editing.original ? 'Save source' : 'Add source' }}
+            }
+          </button>
+          <button type="button" class="btn btn-sm btn-quiet" (click)="closeEditor()">Cancel</button>
+        </div>
+      </fieldset>
+    </form>
+  }
+
+  @if (listError(); as message) {
+    <div class="p-4"><app-error-state title="Could not refresh knowledge sources" [message]="message" (retry)="refresh()" /></div>
+  }
+  @if (loading() && !sources().length) {
+    <div class="p-5"><app-skeleton [rows]="4" /></div>
+  } @else if (!sources().length && !listError() && !editor()) {
+    <app-empty-state icon="bi-journal-text" title="No knowledge sources" message="Add text, frequently asked questions, a web page or a document for this agent to draw from." />
+  } @else if (sources().length) {
+    <ul class="divide-y divide-line">
+      @for (source of sources(); track source.id) {
+        <li class="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
+          <div class="flex min-w-0 flex-1 basis-64 items-start gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-signal-wash text-signal-ink">
+              <i class="bi" [class]="types[source.type].icon" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="break-words text-sm font-semibold">{{ source.name }}</h3>
+                <app-status-pill [label]="statuses[source.status].label" [icon]="statuses[source.status].icon" [tone]="statuses[source.status].tone" />
+                @if (!source.enabled) {
+                  <app-status-pill label="Disabled" />
+                }
+              </div>
+              <p class="mt-1 break-all text-xs text-ink-3">
+                {{ types[source.type].label }}
+                @if (source.fileName) {
+                  <span> · {{ source.fileName }} · {{ source.fileSize | fileSize }}</span>
+                }
+                @if (source.sourceUrl) {
+                  <span> · {{ source.sourceUrl }}</span>
+                }
+                @if (source.status === 'READY') {
+                  <span> · {{ source.chunkCount | num }} passages · {{ source.charCount | num }} characters</span>
+                }
+              </p>
+              @if (source.errorMessage) {
+                <p class="mt-1 text-sm text-danger-ink">{{ source.errorMessage }}</p>
+              }
+              @if (source.warning) {
+                <p class="mt-1 text-sm text-amber-ink">{{ source.warning }}</p>
+              }
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="btn btn-xs btn-quiet" [disabled]="!!working() || !!editor()" [attr.aria-label]="'Edit ' + source.name" (click)="edit(source)">Edit</button>
+            @if (source.status === 'FAILED' || source.status === 'READY') {
+              <button type="button" class="btn btn-xs btn-quiet" [disabled]="!!working() || !!editor() || detail.busy()"
+                [attr.aria-label]="'Reprocess ' + source.name" (click)="reprocess(source)">{{ source.status === 'FAILED' ? 'Retry' : 'Reprocess' }}</button>
+            }
+            <button type="button" class="btn btn-xs btn-quiet text-danger-ink" [disabled]="!!working() || !!editor() || detail.busy()"
+              [attr.aria-label]="'Delete ' + source.name" (click)="remove(source)">
+              <i class="bi bi-trash3" aria-hidden="true"></i>
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<section class="panel mt-4 min-w-0">
+  <div class="panel-head"><h2 class="panel-title">Test retrieval</h2></div>
+  <div class="panel-body space-y-3">
+    <form (submit)="$event.preventDefault(); search()" class="flex flex-wrap items-end gap-2" novalidate>
+      <div class="field min-w-0 flex-1 basis-64">
+        <label for="knowledge-query" class="field-label">Question or keyword</label>
+        <input id="knowledge-query" class="input" [formControl]="query" maxlength="1000" />
+      </div>
+      <button type="submit" class="btn btn-quiet" [disabled]="searching()">
+        @if (searching()) {
+          <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> Searching…
+        } @else {
+          <i class="bi bi-search" aria-hidden="true"></i> Search
+        }
+      </button>
+    </form>
+    @if (searchError(); as message) {
+      <app-error-state title="Search failed" [message]="message" [retryable]="false" />
+    }
+    @if (searchResult(); as result) {
+      <p class="text-sm text-ink-2" role="status">{{ retrievalModes[result.mode].label }} · {{ result.results.length }} passages</p>
+      @for (passage of result.results; track $index) {
+        <article class="rounded-lg border border-line p-3">
+          <h3 class="break-words text-sm font-semibold">{{ passage.sourceName }}</h3>
+          <p class="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-sm text-ink-2">{{ passage.content }}</p>
+        </article>
+      }
+    }
+  </div>
+</section>

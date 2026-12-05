@@ -1,0 +1,295 @@
+// Prisma schema for the portfolio + multi-agent platform.
+// Database: Supabase PostgreSQL. Connection URLs live in prisma.config.ts (Prisma 7).
+// Every table has Row Level Security enabled in the migration with no policies, so the
+// Supabase Data API (anon / authenticated roles) cannot read or write them. The NestJS
+// backend connects with a privileged role and enforces owner/public authorization itself.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AgentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum KnowledgeSourceType {
+  TEXT
+  FAQ
+  FILE
+  URL
+}
+
+enum KnowledgeStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum DeploymentSource {
+  PORTFOLIO
+  EMBED
+  EMBED_ORB
+  PLAYGROUND
+}
+
+enum ConversationChannel {
+  TEXT
+  VOICE
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum UsageType {
+  TEXT_GENERATION
+  EMBEDDING
+  VOICE_SESSION
+}
+
+/// The single platform owner. Only the Supabase user whose id equals OWNER_USER_ID can
+/// reach admin APIs; this row is upserted when that user signs in or by the bootstrap script.
+model AdminProfile {
+  id             String    @id @default(uuid()) @db.Uuid
+  supabaseUserId String    @unique @map("supabase_user_id") @db.Uuid
+  email          String?   @db.VarChar(320)
+  displayName    String?   @map("display_name") @db.VarChar(120)
+  lastLoginAt    DateTime? @map("last_login_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("admin_profiles")
+}
+
+model Agent {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String      @db.VarChar(120)
+  slug        String      @unique @db.VarChar(140)
+  description String?
+  avatarUrl   String?     @map("avatar_url")
+  category    String?     @db.VarChar(80)
+  useCase     String?     @map("use_case")
+  features    String[]    @default([])
+  status      AgentStatus @default(INACTIVE)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  configuration    AgentConfiguration?
+  deployment       AgentDeployment?
+  knowledgeSources AgentKnowledgeSource[]
+  knowledgeChunks  KnowledgeChunk[]
+  conversations    Conversation[]
+  usageLogs        UsageLog[]
+
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
+  @@map("agents")
+}
+
+/// Behaviour, model and presentation settings. One row per agent.
+model AgentConfiguration {
+  id                     String   @id @default(uuid()) @db.Uuid
+  agentId                String   @unique @map("agent_id") @db.Uuid
+  systemInstructions     String   @default("") @map("system_instructions")
+  personality            String?
+  tone                   String?  @db.VarChar(120)
+  responseStyle          String?  @map("response_style")
+  primaryObjective       String?  @map("primary_objective")
+  audience               String?
+  conversationBehavior   String?  @map("conversation_behavior")
+  greetingMessage        String?  @map("greeting_message")
+  fallbackResponse       String?  @map("fallback_response")
+  rules                  String?
+  additionalInstructions String?  @map("additional_instructions")
+  /// Gemini model id, validated against the backend allowlist on save and at runtime.
+  model                  String   @db.VarChar(100)
+  thinkingLevel          String?  @map("thinking_level") @db.VarChar(20)
+  /// Only sent to Gemini when the selected model supports sampling parameters.
+  temperature            Float?
+  maxOutputTokens        Int?     @map("max_output_tokens")
+  /// How many previous messages are sent as conversation context.
+  historyLimit           Int      @default(20) @map("history_limit")
+  /// VoiceSettings JSON (see agents/agent-settings.ts).
+  voice                  Json     @default("{}")
+  /// AppearanceSettings JSON (see agents/agent-settings.ts).
+  appearance             Json     @default("{}")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("agent_configurations")
+}
+
+/// Where an agent may be used. Public access requires isPublic + an enabled target.
+model AgentDeployment {
+  id                String   @id @default(uuid()) @db.Uuid
+  agentId           String   @unique @map("agent_id") @db.Uuid
+  isPublic          Boolean  @default(false) @map("is_public")
+  portfolioEnabled  Boolean  @default(false) @map("portfolio_enabled")
+  /// The agent that powers the portfolio hero assistant (at most one agent).
+  portfolioFeatured Boolean  @default(false) @map("portfolio_featured")
+  embedEnabled      Boolean  @default(false) @map("embed_enabled")
+  orbEnabled        Boolean  @default(false) @map("orb_enabled")
+  allowAllDomains   Boolean  @default(false) @map("allow_all_domains")
+  /// Hostnames allowed to embed the widget / orb, e.g. "example.com" or "*.example.com".
+  allowedDomains    String[] @default([]) @map("allowed_domains")
+  /// DeploymentSettings JSON (per-conversation limits etc).
+  settings          Json     @default("{}")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([isPublic, portfolioEnabled])
+  @@map("agent_deployments")
+}
+
+model AgentKnowledgeSource {
+  id           String              @id @default(uuid()) @db.Uuid
+  agentId      String              @map("agent_id") @db.Uuid
+  name         String              @db.VarChar(200)
+  type         KnowledgeSourceType
+  status       KnowledgeStatus     @default(PENDING)
+  enabled      Boolean             @default(true)
+  /// Raw text for TEXT sources. FAQ items live in metadata.items.
+  content      String?
+  sourceUrl    String?             @map("source_url")
+  /// Object path in the private Supabase Storage bucket (FILE sources).
+  storagePath  String?             @map("storage_path")
+  mimeType     String?             @map("mime_type") @db.VarChar(150)
+  fileSize     Int?                @map("file_size")
+  errorMessage String?             @map("error_message")
+  chunkCount   Int                 @default(0) @map("chunk_count")
+  charCount    Int                 @default(0) @map("char_count")
+  metadata     Json                @default("{}")
+  processedAt  DateTime?           @map("processed_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  agent  Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  chunks KnowledgeChunk[]
+
+  @@index([agentId, status])
+  @@map("agent_knowledge_sources")
+}
+
+/// Retrieval unit. agent_id is denormalised so every retrieval query is scoped by agent.
+model KnowledgeChunk {
+  id         String                       @id @default(uuid()) @db.Uuid
+  sourceId   String                       @map("source_id") @db.Uuid
+  agentId    String                       @map("agent_id") @db.Uuid
+  chunkIndex Int                          @map("chunk_index")
+  content    String
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                     @default(now()) @map("created_at")
+
+  source AgentKnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  agent  Agent                @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId])
+  @@index([sourceId])
+  @@map("knowledge_chunks")
+}
+
+model Conversation {
+  id            String              @id @default(uuid()) @db.Uuid
+  agentId       String              @map("agent_id") @db.Uuid
+  source        DeploymentSource
+  channel       ConversationChannel @default(TEXT)
+  /// Visitor session id carried in the signed session token.
+  sessionId     String              @map("session_id") @db.VarChar(100)
+  origin        String?             @db.VarChar(255)
+  userAgent     String?             @map("user_agent") @db.VarChar(400)
+  messageCount  Int                 @default(0) @map("message_count")
+  lastMessageAt DateTime            @default(now()) @map("last_message_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  agent     Agent                 @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  messages  ConversationMessage[]
+  usageLogs UsageLog[]
+
+  @@index([agentId, createdAt])
+  @@index([createdAt])
+  @@index([sessionId])
+  @@map("conversations")
+}
+
+model ConversationMessage {
+  id             String      @id @default(uuid()) @db.Uuid
+  conversationId String      @map("conversation_id") @db.Uuid
+  role           MessageRole
+  content        String
+  metadata       Json        @default("{}")
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("conversation_messages")
+}
+
+model UsageLog {
+  id                 String            @id @default(uuid()) @db.Uuid
+  agentId            String            @map("agent_id") @db.Uuid
+  conversationId     String?           @map("conversation_id") @db.Uuid
+  type               UsageType
+  source             DeploymentSource?
+  model              String            @db.VarChar(100)
+  inputTokens        Int               @default(0) @map("input_tokens")
+  outputTokens       Int               @default(0) @map("output_tokens")
+  totalTokens        Int               @default(0) @map("total_tokens")
+  audioInputSeconds  Float?            @map("audio_input_seconds")
+  audioOutputSeconds Float?            @map("audio_output_seconds")
+  latencyMs          Int?              @map("latency_ms")
+  success            Boolean           @default(true)
+  errorCode          String?           @map("error_code") @db.VarChar(100)
+  createdAt          DateTime          @default(now()) @map("created_at")
+
+  agent        Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, createdAt])
+  @@index([createdAt])
+  @@map("usage_logs")
+}
+
+/// Admin activity feed for the dashboard.
+model ActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  action     String   @db.VarChar(60)
+  entityType String   @map("entity_type") @db.VarChar(40)
+  entityId   String?  @map("entity_id") @db.VarChar(100)
+  summary    String   @db.VarChar(300)
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+/// Messages sent through the portfolio contact form.
+model ContactMessage {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @db.VarChar(120)
+  email     String    @db.VarChar(320)
+  subject   String?   @db.VarChar(200)
+  message   String
+  origin    String?   @db.VarChar(255)
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("contact_messages")
+}

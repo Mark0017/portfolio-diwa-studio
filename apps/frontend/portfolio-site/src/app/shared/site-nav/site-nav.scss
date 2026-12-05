@@ -1,0 +1,138 @@
+.masthead {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
+}
+.masthead.is-scrolled {
+  background: rgb(246 247 252 / 0.82);
+  border-bottom-color: rgb(21 41 70 / 0.08);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: 4.5rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-right: auto;
+  color: var(--pf-navy);
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.8rem;
+  background: var(--pf-navy);
+  color: #fff;
+  font: 600 0.9rem/1 var(--pf-display);
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 -3px 0 0 var(--pf-teal);
+}
+.brand-name {
+  font: 600 1rem/1 var(--pf-display);
+  letter-spacing: -0.01em;
+}
+.links {
+  display: none;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.links a {
+  position: relative;
+  display: block;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.6rem;
+  color: var(--pf-muted);
+  font-size: 0.94rem;
+  font-weight: 500;
+  transition: color 0.2s, background-color 0.2s;
+}
+.links a:hover {
+  color: var(--pf-navy);
+}
+.links a.is-active {
+  color: var(--pf-navy);
+  background: rgb(47 111 224 / 0.08);
+}
+.links a.is-active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.2rem;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--pf-blue);
+  transform: translateX(-50%);
+}
+.cta {
+  display: none;
+}
+.menu-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 0.8rem;
+  background: #fff;
+  color: var(--pf-navy);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.sheet {
+  border-top: 1px solid rgb(21 41 70 / 0.08);
+  background: rgb(246 247 252 / 0.97);
+}
+.sheet ul {
+  display: grid;
+  gap: 0.15rem;
+  margin-inline: auto;
+  padding: 0.75rem 0 1.25rem;
+  list-style: none;
+}
+.sheet a {
+  display: block;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.7rem;
+  color: var(--pf-ink);
+  font-weight: 500;
+}
+.sheet a.is-active,
+.sheet a:hover {
+  background: rgb(47 111 224 / 0.08);
+  color: var(--pf-navy);
+}
+.sheet[hidden] {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .links {
+    display: flex;
+  }
+  .cta {
+    display: inline-flex;
+  }
+  .menu-toggle,
+  .sheet {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masthead,
+  .links a {
+    transition: none;
+  }
+}

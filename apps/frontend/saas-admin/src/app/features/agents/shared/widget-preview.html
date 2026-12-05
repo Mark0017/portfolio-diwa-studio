@@ -1,0 +1,56 @@
+@let v = view();
+<div class="grid gap-5">
+  <figure class="m-0">
+    <figcaption class="mb-2 flex items-center justify-between text-xs font-semibold text-ink-2">
+      <span>Chat widget</span>
+      @if (v.auto) {
+        <span class="font-medium text-ink-3">Theme follows the visitor's system setting</span>
+      }
+    </figcaption>
+    <div class="stage" [class.stage-left]="v.left" aria-hidden="true">
+      <div class="host-lines"><i></i><i></i><i></i></div>
+      <div class="panel-mock" [style.width.px]="v.width" [style.background]="v.panelBg" [style.color]="v.panelInk">
+        <div class="mock-head" [style.background]="v.primary" [style.color]="v.primaryInk">
+          <app-agent-avatar [name]="v.name" [url]="avatarUrl()" [color]="v.secondary" [size]="30" [rounded]="true" />
+          <div class="min-w-0">
+            <p class="truncate text-[13px] font-semibold leading-tight">{{ v.name }}</p>
+            <p class="truncate text-[11px] leading-tight opacity-80">{{ v.subtitle }}</p>
+          </div>
+          <span class="ml-auto text-sm opacity-80"><i class="bi bi-x-lg"></i></span>
+        </div>
+        <div class="mock-body">
+          <p class="bubble bubble-agent" [style.background]="v.assistantBubble" [style.border-radius]="v.radius">{{ greetingText() }}</p>
+          <p class="bubble bubble-visitor" [style.background]="v.primary" [style.color]="v.primaryInk" [style.border-radius]="v.radius">
+            Can you tell me about pricing?
+          </p>
+          <p class="bubble bubble-agent" [style.background]="v.assistantBubble" [style.border-radius]="v.radius">
+            Of course. Plans start with a free trial.
+          </p>
+        </div>
+        <div class="mock-input" [style.border-color]="v.line">
+          <span class="flex-1 truncate rounded-full px-3 py-1.5 text-[12px] opacity-70" [style.background]="v.inputBg">Type a message…</span>
+          <span class="grid size-7 place-items-center rounded-full" [style.background]="v.primary" [style.color]="v.primaryInk"><i class="bi bi-send-fill text-[11px]"></i></span>
+        </div>
+        @if (v.branding) {
+          <p class="pb-2 text-center text-[10px] opacity-60">{{ v.branding }}</p>
+        }
+      </div>
+      <div class="launcher" [style.background]="v.primary" [style.color]="v.primaryInk">
+        <i class="bi bi-chat-dots-fill"></i>
+        @if (v.launcher) {
+          <span class="text-[12px] font-semibold">{{ v.launcher }}</span>
+        }
+      </div>
+    </div>
+  </figure>
+
+  <figure class="m-0">
+    <figcaption class="mb-2 text-xs font-semibold text-ink-2">Voice orb</figcaption>
+    <div class="orb-stage" aria-hidden="true">
+      <div class="orb" [class]="'orb-' + v.orbStyle" [style.--orb-a]="v.primary" [style.--orb-b]="v.secondary">
+        <span class="orb-core"></span>
+      </div>
+      <p class="mt-4 text-xs font-medium text-[#c3cee8]">Tap to talk to {{ v.name }}</p>
+    </div>
+  </figure>
+</div>

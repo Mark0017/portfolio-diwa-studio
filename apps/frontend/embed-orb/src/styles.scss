@@ -1,0 +1,68 @@
+/*
+ * embed-orb global styles. Tailwind v4 + daisyUI 5 (see root .postcssrc.json).
+ * Icons are inline Bootstrap Icons SVGs (app-icon) instead of the icon font, which keeps
+ * the iframe light: the font alone would add ~250 kB for a handful of glyphs.
+ */
+@import "tailwindcss" source(none);
+@source "./";
+@plugin "daisyui" {
+  themes: light --default;
+  exclude: rootcolor, rootscrollgutter, rootscrolllock;
+}
+
+@theme {
+  --color-diwa-blue: #2f6fe0;
+  --color-diwa-teal: #3cc6a0;
+  --color-diwa-lime: #b6f06a;
+  --color-diwa-navy: #152946;
+  --color-diwa-ink: #0b1530;
+  --font-sans: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system,
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/*
+ * The widget runs in a transparent iframe on someone else's page. The iframe stays see-through
+ * only while its colour scheme matches the iframe element's (the loader sets `light dark` on it),
+ * so the root mirrors that and never paints a background. These rules are unlayered on purpose:
+ * they must beat daisyUI's layered theme defaults.
+ */
+:root {
+  color-scheme: light dark;
+  background: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: transparent;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overflow: hidden;
+}
+
+app-root {
+  display: block;
+  height: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--orb-focus, #3cc6a0);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

@@ -1,0 +1,72 @@
+<section id="about" class="pf-section" aria-labelledby="about-title">
+  <div class="pf-shell pf-rail">
+    <header class="pf-rail__head" appReveal>
+      <h2 id="about-title" class="pf-heading">About me</h2>
+      <ul class="tags" aria-label="At a glance">
+        @for (tag of about.tags; track tag.label) {
+          <li class="pf-chip"><i class="bi" [class]="tag.icon" aria-hidden="true"></i>{{ tag.label }}</li>
+        }
+      </ul>
+    </header>
+
+    <div class="body">
+      <div class="story" appReveal>
+        @for (paragraph of about.paragraphs; track $index) {
+          <!-- Runs are kept on one line so no template whitespace sneaks in before punctuation. -->
+          <p>@for (run of paragraph; track $index) {@if (isStrong(run)) {<strong>{{ plain(run) }}</strong>} @else {<span>{{ plain(run) }}</span>}}</p>
+        }
+      </div>
+
+      <dl class="facts" appReveal>
+        @for (stat of about.stats; track stat.label) {
+          <div>
+            <dt>{{ stat.label }}</dt>
+            <dd>{{ stat.value }}</dd>
+          </div>
+        }
+      </dl>
+
+      <div class="part" appReveal>
+        <h3 class="pf-subhead">Development experience</h3>
+        <ol class="journey">
+          @for (item of about.experience; track item.work) {
+            <li>
+              <p class="when">{{ item.period }}</p>
+              <p class="what"><strong>{{ item.context }}</strong>, {{ item.role }}</p>
+              <p class="detail">{{ item.work }}</p>
+            </li>
+          }
+        </ol>
+      </div>
+
+      <div class="split">
+        <div class="part" appReveal>
+          <h3 class="pf-subhead">Interests and focus</h3>
+          <ul class="focus">
+            @for (group of about.focus; track group.label) {
+              <li>
+                <p class="focus-name"><i class="bi" [class]="group.icon" aria-hidden="true"></i>{{ group.label }}</p>
+                <p class="focus-items">
+                  @for (item of group.items; track item) {
+                    <span class="pf-tag">{{ item }}</span>
+                  }
+                </p>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <div class="part now pf-panel" appReveal [revealDelay]="120">
+          <h3 class="pf-subhead">Right now</h3>
+          <p class="avail"><span class="pf-dot" aria-hidden="true"></span>{{ profile.availability.detail }}</p>
+          <p class="roles">{{ profile.availability.roles }}</p>
+          <ul class="pf-checks">
+            @for (item of about.currentStatus; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

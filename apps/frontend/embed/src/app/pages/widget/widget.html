@@ -1,0 +1,53 @@
+@switch (status()) {
+  @case ('ready') {
+    @if (agent(); as a) {
+      <div class="diwa-root font-sans text-fg" [style]="theme()">
+        <app-fab
+          [hidden]="open()"
+          [name]="a.displayName || a.name"
+          [avatarUrl]="a.avatarUrl"
+          [label]="a.appearance.launcherLabel"
+          [side]="side()"
+          [unread]="unread()"
+          [attention]="attention()"
+          (activate)="openPanel(true)"
+          (resized)="onLauncherResized($event)"
+        />
+        @if (open()) {
+          <app-panel
+            [agent]="a"
+            [side]="side()"
+            [fullscreen]="fullscreen()"
+            [closing]="closing()"
+            [autoFocus]="focusOnOpen()"
+            (closeRequested)="closePanel(true)"
+          />
+        }
+      </div>
+    }
+  }
+  @case ('no-token') {
+    <main class="flex min-h-full items-center justify-center bg-[#f4f7fc] p-6 font-sans text-brand-navy [color-scheme:light]">
+      <div class="w-full max-w-sm rounded-[22px_22px_22px_8px] bg-white p-7 shadow-[0_16px_40px_-20px_rgb(21_41_70/0.35)] ring-1 ring-brand-navy/8">
+        <p class="flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <span class="size-2.5 rounded-full bg-brand-lime ring-1 ring-brand-navy/25" aria-hidden="true"></span>
+          DIWA AI Agents
+        </p>
+        <h1 class="mt-5 text-[22px] leading-tight font-semibold tracking-tight text-balance">
+          This chat widget runs on websites
+        </h1>
+        <p class="mt-2.5 text-[15px] leading-relaxed text-brand-navy/72">
+          It opens when a site includes the install snippet from the DIWA dashboard. There’s nothing to chat with on this page by itself.
+        </p>
+        @if (previewUrl) {
+          <a
+            [href]="previewUrl"
+            class="mt-6 inline-flex items-center rounded-full bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2559b8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+          >
+            Open the live preview
+          </a>
+        }
+      </div>
+    </main>
+  }
+}

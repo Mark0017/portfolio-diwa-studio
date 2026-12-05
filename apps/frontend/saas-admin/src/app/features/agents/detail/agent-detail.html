@@ -1,0 +1,61 @@
+<a routerLink="/agents" class="link-signal inline-flex items-center gap-2 text-sm">
+  <i class="bi bi-arrow-left" aria-hidden="true"></i> All agents
+</a>
+
+@if (state.loading()) {
+  <div class="mt-5"><app-skeleton variant="form" [rows]="4" /></div>
+} @else if (state.error(); as error) {
+  <div class="mt-5"><app-error-state title="Could not load agent" [message]="error" (retry)="state.load()" /></div>
+} @else if (state.agent(); as agent) {
+  <header class="my-4 flex flex-wrap items-start justify-between gap-4">
+    <div class="flex min-w-0 items-start gap-4">
+      @for (avatar of [agent.avatarUrl]; track avatar) {
+        <app-agent-avatar [name]="agent.name" [url]="avatar" [color]="agent.config.appearance.primaryColor" [size]="58" />
+      }
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="break-words font-display text-3xl font-semibold tracking-tight">{{ agent.name }}</h1>
+          <app-agent-status [status]="agent.status" />
+        </div>
+        <p class="mt-1 break-all font-mono text-xs text-ink-3">{{ agent.slug }}</p>
+        <div class="mt-3"><app-target-signals [targets]="agent.targets" /></div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.btn-primary]="agent.status === 'INACTIVE'"
+        [class.btn-quiet]="agent.status === 'ACTIVE'"
+        [disabled]="state.busy()"
+        (click)="toggleStatus()"
+      >
+        <i class="bi" [class]="agent.status === 'ACTIVE' ? 'bi-pause-circle' : 'bi-play-circle'" aria-hidden="true"></i>
+        {{ agent.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}
+      </button>
+      <button type="button" class="btn btn-sm btn-quiet" [disabled]="state.busy()" (click)="duplicate()">
+        <i class="bi bi-copy" aria-hidden="true"></i> Duplicate
+      </button>
+      <button type="button" class="btn btn-sm btn-quiet text-danger-ink" [disabled]="state.busy()" (click)="remove()">
+        <i class="bi bi-trash3" aria-hidden="true"></i> Delete
+      </button>
+    </div>
+  </header>
+
+  <nav aria-label="Agent settings" class="scroll-thin mb-5 flex max-w-full gap-1 overflow-x-auto border-b border-line px-1">
+    @for (tab of tabs; track tab.path) {
+      <a
+        [routerLink]="[tab.path]"
+        #activeLink="routerLinkActive"
+        routerLinkActive="border-signal text-signal-ink"
+        [class.border-transparent]="!activeLink.isActive"
+        [class.text-ink-2]="!activeLink.isActive"
+        ariaCurrentWhenActive="page"
+        class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold hover:bg-white/70 hover:text-ink focus-visible:outline-offset-[-2px]"
+      >
+        <i class="bi" [class]="tab.icon" aria-hidden="true"></i> {{ tab.label }}
+      </a>
+    }
+  </nav>
+  <router-outlet />
+}

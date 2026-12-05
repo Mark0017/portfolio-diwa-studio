@@ -1,0 +1,102 @@
+<section id="projects" class="pf-section" aria-labelledby="projects-title">
+  <div class="pf-shell">
+    <header class="head" appReveal>
+      <div>
+        <h2 id="projects-title" class="pf-heading">Projects</h2>
+        <p class="pf-lead">
+          Hands-on projects spanning AI, computer vision, IoT, and full-stack web development, built in school, OJT,
+          and collaborative settings.
+        </p>
+      </div>
+      <a class="pf-link" [href]="github.href" target="_blank" rel="noopener noreferrer">
+        <i class="bi bi-github" aria-hidden="true"></i>{{ github.handle }}
+      </a>
+    </header>
+
+    <!-- Visual: screenshot when provided, otherwise a branded tile. -->
+    <ng-template #visual let-project>
+      @if (project.screenshot; as shot) {
+        <img class="shot" [ngSrc]="shot.src" [width]="shot.width" [height]="shot.height" [alt]="shot.alt" />
+      } @else {
+        <div
+          class="tile"
+          [style.--from]="project.visual.from"
+          [style.--to]="project.visual.to"
+          role="img"
+          [attr.aria-label]="project.shortName + ' project illustration'"
+        >
+          <i class="bi" [class]="project.visual.icon" aria-hidden="true"></i>
+          <span class="tile-name">{{ project.shortName }}</span>
+          @if (project.visual.caption) {
+            <span class="tile-caption">{{ project.visual.caption }}</span>
+          }
+        </div>
+      }
+    </ng-template>
+
+    <ng-template #links let-project>
+      <div class="links">
+        <a class="pf-button pf-button--ghost pf-button--sm" [href]="project.githubUrl" target="_blank" rel="noopener noreferrer">
+          <i class="bi bi-github" aria-hidden="true"></i>{{ isRepo(project) ? 'Source code' : 'GitHub profile' }}
+          <span class="sr-only">for {{ project.shortName }}</span>
+        </a>
+        @if (project.liveUrl) {
+          <a class="pf-button pf-button--primary pf-button--sm" [href]="project.liveUrl" target="_blank" rel="noopener noreferrer">
+            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>Live site
+            <span class="sr-only">for {{ project.shortName }}</span>
+          </a>
+        }
+      </div>
+    </ng-template>
+
+    <article class="featured pf-panel" appReveal [attr.aria-labelledby]="'project-' + featured.id">
+      <div class="featured-visual">
+        <ng-container *ngTemplateOutlet="visual; context: { $implicit: featured }" />
+      </div>
+      <div class="featured-body">
+        <p class="kicker"><span class="flag">Featured project</span><span class="period">{{ featured.period }}</span></p>
+        <h3 [id]="'project-' + featured.id" class="featured-title">{{ featured.title }}</h3>
+        <p class="subtitle">{{ featured.subtitle }}</p>
+        <p class="desc">{{ featured.description }}</p>
+        <ul class="pf-checks">
+          @for (item of featured.features; track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+        <ul class="tags" aria-label="Technologies">
+          @for (tag of featured.tags; track tag) {
+            <li class="pf-tag">{{ tag }}</li>
+          }
+        </ul>
+        <ng-container *ngTemplateOutlet="links; context: { $implicit: featured }" />
+      </div>
+    </article>
+
+    <div class="cards-grid">
+      @for (project of others; track project.id; let i = $index) {
+        <article class="project pf-panel" appReveal [revealDelay]="(i % 2) * 90" [attr.aria-labelledby]="'project-' + project.id">
+          <div class="project-visual">
+            <ng-container *ngTemplateOutlet="visual; context: { $implicit: project }" />
+          </div>
+          <div class="project-body">
+            <p class="period">{{ project.period }}</p>
+            <h3 [id]="'project-' + project.id" class="project-title">{{ project.title }}</h3>
+            <p class="subtitle">{{ project.subtitle }}</p>
+            <p class="desc">{{ project.description }}</p>
+            <ul class="pf-checks small">
+              @for (item of project.features; track item) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+            <ul class="tags" aria-label="Technologies">
+              @for (tag of project.tags; track tag) {
+                <li class="pf-tag">{{ tag }}</li>
+              }
+            </ul>
+            <ng-container *ngTemplateOutlet="links; context: { $implicit: project }" />
+          </div>
+        </article>
+      }
+    </div>
+  </div>
+</section>

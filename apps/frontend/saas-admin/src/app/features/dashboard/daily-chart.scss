@@ -1,0 +1,65 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.chart-frame {
+  position: relative;
+  border-radius: 0.75rem;
+}
+
+svg {
+  display: block;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.panel-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--color-ink);
+}
+
+.panel-total {
+  font-size: 12px;
+  fill: var(--color-ink-3);
+}
+
+.tick {
+  font-size: 11px;
+  fill: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.end-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--color-ink);
+}
+
+.grid {
+  stroke: #edf0f6;
+  stroke-width: 1;
+}
+
+.axis-base {
+  stroke: #c9cfdd;
+  stroke-width: 1;
+}
+
+.crosshair {
+  stroke: #9aa4bd;
+  stroke-width: 1;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 0;
+  width: 160px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.625rem;
+  background: #fff;
+  box-shadow: 0 12px 28px -14px rgba(11, 21, 48, 0.35);
+  pointer-events: none;
+}

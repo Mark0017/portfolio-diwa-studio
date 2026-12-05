@@ -1,0 +1,89 @@
+<div [formGroup]="group()">
+  <section class="form-section">
+    <div>
+      <h3 class="form-section-title">Publishing</h3>
+      <p class="form-section-text">An agent needs to be active and public before visitors can use an enabled channel.</p>
+    </div>
+    <div class="form-fields">
+      <label class="toggle-row">
+        <span class="field-label">Public access</span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="isPublic" />
+      </label>
+      <label class="toggle-row">
+        <span class="field-label">Portfolio</span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="portfolioEnabled" />
+      </label>
+      @if (canFeature() || group().controls.portfolioFeatured.value) {
+        <label class="toggle-row">
+          <span>
+            <span class="field-label block">Featured portfolio assistant</span>
+            <span class="field-hint block">
+              @if (canFeature() && group().controls.isPublic.value && group().controls.portfolioEnabled.value) {
+                This replaces the current featured agent when saved.
+              } @else {
+                Make the agent active and public and enable the portfolio to feature it.
+              }
+            </span>
+          </span>
+          <input type="checkbox" class="toggle toggle-primary" formControlName="portfolioFeatured"
+            [attr.disabled]="!group().controls.portfolioFeatured.value &&
+              (!canFeature() || !group().controls.isPublic.value || !group().controls.portfolioEnabled.value) ? '' : null" />
+        </label>
+      } @else if (group().controls.portfolioEnabled.value) {
+        <p class="field-hint">You can feature this agent after activation.</p>
+      }
+      <div class="field">
+        <label for="portfolio-cta" class="field-label">Portfolio button label</label>
+        <input id="portfolio-cta" class="input" formControlName="portfolioCtaLabel" />
+        <p class="field-hint">Shown when the portfolio channel is enabled.</p>
+        @if (error('portfolioCtaLabel', 'Portfolio button label'); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+      </div>
+      <label class="toggle-row">
+        <span class="field-label">Chat widget</span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="embedEnabled" />
+      </label>
+      <label class="toggle-row">
+        <span>
+          <span class="field-label block">Voice orb</span>
+          @if (!voiceEnabled()) {
+            <span class="field-hint block">Enable voice before publishing the orb.</span>
+          }
+        </span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="orbEnabled" />
+      </label>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <div>
+      <h3 class="form-section-title">Widget access</h3>
+      <p class="form-section-text">Choose which websites may embed this agent and set its conversation limit.</p>
+    </div>
+    <div class="form-fields">
+      <label class="toggle-row">
+        <span class="field-label">Allow embedding on any domain</span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="allowAllDomains" />
+      </label>
+      @if (group().controls.allowAllDomains.value) {
+        <p class="rounded-lg bg-amber-wash px-3 py-2 text-sm text-amber-ink">Any website can embed the enabled widgets.</p>
+      } @else {
+        <div class="field">
+          <label for="allowed-domains" class="field-label">Allowed domains</label>
+          <app-chip-input inputId="allowed-domains" formControlName="allowedDomains" [normalize]="normalize"
+            placeholder="example.com" invalidMessage="Enter a domain, wildcard subdomain, or full origin." />
+          <p class="field-hint">Use example.com, *.example.com, or a full origin such as https://example.com. Press Enter to add it.</p>
+        </div>
+      }
+      <div class="field">
+        <label for="message-cap" class="field-label">Maximum messages per conversation</label>
+        <input id="message-cap" type="number" min="2" max="500" class="input"
+          formControlName="maxMessagesPerConversation" placeholder="Use server default" />
+        @if (error('maxMessagesPerConversation', 'Message limit'); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+      </div>
+    </div>
+  </section>
+</div>

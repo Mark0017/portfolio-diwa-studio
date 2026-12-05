@@ -1,0 +1,120 @@
+@if (detail.agent(); as agent) {
+  @if (tab === 'model' || tab === 'voice') {
+    @if (catalogStore.error(); as catalogError) {
+      <app-error-state title="Could not load available models" [message]="catalogError" (retry)="catalogStore.ensure()" />
+    }
+    @if (catalogStore.loading()) {
+      <app-skeleton variant="form" [rows]="3" />
+    }
+  }
+
+  @if ((tab !== 'model' && tab !== 'voice') || catalogStore.catalog()) {
+    <form (submit)="$event.preventDefault(); save()" novalidate>
+      <fieldset class="panel min-w-0" [disabled]="detail.busy()">
+        <legend class="sr-only">{{ tab }} settings</legend>
+        @switch (tab) {
+          @case ('basics') {
+            <section class="form-section">
+              <div>
+                <h2 class="form-section-title">Agent profile</h2>
+                <p class="form-section-text">The details visitors see when this agent is listed on the portfolio.</p>
+              </div>
+              <app-basics-fields [group]="forms.basics" [categories]="categories()" />
+            </section>
+            <section class="form-section">
+              <div>
+                <h2 class="form-section-title">Avatar upload</h2>
+                <p class="form-section-text">Upload a PNG, JPEG, WebP or GIF image up to 2 MB. Uploads update the saved avatar immediately.</p>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-4">
+                  @for (avatar of [basics().avatarUrl]; track avatar) {
+                    <app-agent-avatar [name]="basics().name || agent.name" [url]="avatar || null" [color]="agent.config.appearance.primaryColor" [size]="64" />
+                  }
+                  <input #avatarFile type="file" class="sr-only" tabindex="-1" aria-label="Choose avatar image"
+                    accept="image/png,image/jpeg,image/webp,image/gif" (change)="uploadAvatar(avatarFile)" />
+                  <button type="button" class="btn btn-sm btn-quiet" (click)="avatarFile.click()">
+                    @if (uploadingAvatar()) {
+                      <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> Uploading…
+                    } @else {
+                      <i class="bi bi-upload" aria-hidden="true"></i> Upload image
+                    }
+                  </button>
+                </div>
+                @if (avatarError(); as message) {
+                  <p class="field-error mt-2" role="alert">{{ message }}</p>
+                }
+              </div>
+            </section>
+          }
+          @case ('instructions') {
+            <app-instructions-fields [group]="forms.instructions" />
+          }
+          @case ('model') {
+            @if (catalogStore.catalog(); as catalog) {
+              @if (!agent.modelAllowed) {
+                <p class="mx-6 mt-6 rounded-lg bg-amber-wash p-3 text-sm text-amber-ink" role="status">
+                  The saved model {{ agent.config.model }} is outside the server's current model list. Select an available model to update these settings.
+                </p>
+              }
+              <app-model-fields [group]="forms.model" [catalog]="catalog" />
+            }
+          }
+          @case ('voice') {
+            @if (catalogStore.catalog(); as catalog) {
+              <app-voice-fields [group]="forms.voice" [catalog]="catalog" />
+            }
+          }
+          @case ('appearance') {
+            <app-appearance-fields [group]="forms.appearance" [agentName]="agent.name"
+              [avatarUrl]="agent.avatarUrl" [greeting]="agent.config.greetingMessage" />
+          }
+          @case ('deployment') {
+            <app-deployment-fields [group]="forms.deployment" [voiceEnabled]="agent.config.voice.enabled"
+              [canFeature]="agent.status === 'ACTIVE'" />
+          }
+        }
+      </fieldset>
+      @if (error(); as message) {
+        <div class="mt-3"><app-error-state title="Could not save changes" [message]="message" [retryable]="false" /></div>
+      }
+      <app-save-bar [dirty]="dirty()" [valid]="valid() && !detail.busy()" [saving]="saving()" (save)="save()" (discard)="discard()" />
+    </form>
+  }
+
+  @if (tab === 'voice') {
+    <section class="panel mt-4 flex flex-wrap items-center justify-between gap-3 p-5">
+      <div>
+        <h2 class="panel-title">Test voice</h2>
+        <p class="mt-1 text-sm text-ink-2">Try a microphone session with the saved voice settings.</p>
+      </div>
+      <a routerLink="../playground" [queryParams]="{ mode: 'voice' }" class="btn btn-sm btn-quiet"><i class="bi bi-mic" aria-hidden="true"></i> Voice playground</a>
+    </section>
+  }
+
+  @if (tab === 'deployment') {
+    <div class="mt-4 grid gap-4">
+      @for (item of targets(); track item.target) {
+        <section class="panel min-w-0">
+          <div class="panel-head flex-wrap">
+            <h2 class="panel-title flex items-center gap-2">
+              <i class="bi text-signal-ink" [class]="item.icon" aria-hidden="true"></i> {{ item.name }}
+            </h2>
+            <app-status-pill [label]="item.status.label" [tone]="item.status.tone" />
+          </div>
+          <div class="panel-body space-y-3">
+            <p class="text-sm text-ink-2">{{ item.status.explanation }}</p>
+            @if (item.snippet; as snippet) {
+              <app-code-block [code]="snippet" [label]="item.name + ' installation snippet'" />
+              @if (item.preview; as preview) {
+                <a [href]="preview" target="_blank" rel="noopener noreferrer" class="link-signal inline-flex items-center gap-2 text-sm">
+                  Open {{ item.name.toLowerCase() }} preview <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                </a>
+              }
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+}

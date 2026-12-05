@@ -1,0 +1,141 @@
+<div class="grid xl:grid-cols-[minmax(0,1fr)_22rem]" [formGroup]="group()">
+  <div class="min-w-0">
+    <section class="form-section">
+      <div>
+        <h3 class="form-section-title">Identity</h3>
+        <p class="form-section-text">The name and line shown in the widget header.</p>
+      </div>
+      <div class="form-fields md:grid-cols-2">
+        <div class="field">
+          <label class="field-label" for="ap-display">Display name <span class="optional">Optional</span></label>
+          <input id="ap-display" class="input" formControlName="displayName" [placeholder]="agentName() || 'Agent name'" aria-describedby="ap-display-hint" />
+          <p id="ap-display-hint" class="field-hint">Defaults to the agent's name.</p>
+          @if (error('displayName', 'Display name'); as m) {
+            <p class="field-error">{{ m }}</p>
+          }
+        </div>
+        <div class="field">
+          <label class="field-label" for="ap-welcome">Header line <span class="optional">Optional</span></label>
+          <input id="ap-welcome" class="input" formControlName="welcomeMessage" placeholder="Usually replies in a few seconds" aria-describedby="ap-welcome-hint" />
+          <p id="ap-welcome-hint" class="field-hint">Short line under the name, up to 200 characters.</p>
+          @if (error('welcomeMessage', 'Header line'); as m) {
+            <p class="field-error">{{ m }}</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div>
+        <h3 class="form-section-title">Colour and theme</h3>
+        <p class="form-section-text">Primary colours the header, visitor bubbles and launcher. Secondary accents the avatar and orb.</p>
+      </div>
+      <div class="form-fields md:grid-cols-2">
+        <div class="field">
+          <label class="field-label" for="ap-primary">Primary colour</label>
+          <app-color-field inputId="ap-primary" label="Primary colour" formControlName="primaryColor" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="ap-secondary">Secondary colour</label>
+          <app-color-field inputId="ap-secondary" label="Secondary colour" formControlName="secondaryColor" />
+        </div>
+        <fieldset class="field">
+          <legend class="field-label mb-1.5">Theme</legend>
+          <div class="join w-full">
+            @for (t of themes; track t.value) {
+              <input class="join-item btn btn-sm flex-1" type="radio" formControlName="theme" [value]="t.value" [attr.aria-label]="t.label" />
+            }
+          </div>
+        </fieldset>
+        <div class="field">
+          <label class="field-label" for="ap-bg">Panel background <span class="optional">Optional</span></label>
+          <app-color-field inputId="ap-bg" label="Panel background" [allowEmpty]="true" formControlName="background" />
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div>
+        <h3 class="form-section-title">Layout</h3>
+        <p class="form-section-text">Shape, size and where the launcher sits on the page.</p>
+      </div>
+      <div class="form-fields md:grid-cols-2">
+        <fieldset class="field">
+          <legend class="field-label mb-1.5">Bubble style</legend>
+          <div class="join w-full">
+            @for (b of bubbles; track b.value) {
+              <input class="join-item btn btn-sm flex-1" type="radio" formControlName="bubbleStyle" [value]="b.value" [attr.aria-label]="b.label" />
+            }
+          </div>
+        </fieldset>
+        <fieldset class="field">
+          <legend class="field-label mb-1.5">Size</legend>
+          <div class="join w-full">
+            @for (s of sizes; track s.value) {
+              <input class="join-item btn btn-sm flex-1" type="radio" formControlName="size" [value]="s.value" [attr.aria-label]="s.label" />
+            }
+          </div>
+        </fieldset>
+        <fieldset class="field">
+          <legend class="field-label mb-1.5">Position</legend>
+          <div class="join w-full">
+            <input class="join-item btn btn-sm flex-1" type="radio" formControlName="position" value="bottom-left" aria-label="Bottom left" />
+            <input class="join-item btn btn-sm flex-1" type="radio" formControlName="position" value="bottom-right" aria-label="Bottom right" />
+          </div>
+        </fieldset>
+        <div class="field">
+          <label class="field-label" for="ap-launcher">Launcher label <span class="optional">Optional</span></label>
+          <input id="ap-launcher" class="input" formControlName="launcherLabel" placeholder="Chat with us" aria-describedby="ap-launcher-hint" />
+          <p id="ap-launcher-hint" class="field-hint">Text beside the chat icon. Leave empty for an icon-only button.</p>
+          @if (error('launcherLabel', 'Launcher label'); as m) {
+            <p class="field-error">{{ m }}</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div>
+        <h3 class="form-section-title">Voice orb and branding</h3>
+        <p class="form-section-text">How the orb looks, and whether a small credit line shows in the widget.</p>
+      </div>
+      <div class="form-fields">
+        <fieldset class="field">
+          <legend class="field-label mb-1.5">Orb style</legend>
+          <div class="grid gap-2 sm:grid-cols-3">
+            @for (o of orbStyles; track o.value) {
+              <label class="choice-card !items-center">
+                <input type="radio" class="radio radio-primary radio-sm" formControlName="orbStyle" [value]="o.value" />
+                <span><span class="block text-sm font-semibold">{{ o.label }}</span><span class="block text-xs text-ink-3">{{ o.hint }}</span></span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        <label class="toggle-row">
+          <span>
+            <span class="field-label block">Show branding</span>
+            <span class="field-hint block">A small credit line at the bottom of the widget.</span>
+          </span>
+          <input type="checkbox" class="toggle toggle-primary" formControlName="showBranding" />
+        </label>
+        <div class="field">
+          <label class="field-label" for="ap-branding">Branding text <span class="optional">Optional</span></label>
+          <input id="ap-branding" class="input" formControlName="brandingText" placeholder="Powered by DIWA" aria-describedby="ap-branding-hint" />
+          <p id="ap-branding-hint" class="field-hint">Shown when branding is enabled.</p>
+          @if (error('brandingText', 'Branding text'); as m) {
+            <p class="field-error">{{ m }}</p>
+          }
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="border-t border-line p-6 xl:border-t-0 xl:border-l" aria-label="Live preview">
+    <div class="xl:sticky xl:top-20">
+      <p class="mb-3 text-sm font-semibold">Live preview</p>
+      @if (value(); as v) {
+        <app-widget-preview [appearance]="v" [agentName]="agentName()" [avatarUrl]="avatarUrl()" [greeting]="greeting()" />
+      }
+    </div>
+  </aside>
+</div>

@@ -1,0 +1,162 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.host {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  background: #eef2f8;
+  color: #152946;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 12px 24px;
+  background: #152946;
+  color: #eef3ff;
+  font-size: 0.875rem;
+}
+
+.bar-brand {
+  font-weight: 700;
+}
+
+.bar-note {
+  color: #a3b3d1;
+}
+
+.mock {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 28px 24px 0;
+
+  span {
+    display: block;
+    border-radius: 10px;
+    background: #dce3ee;
+  }
+}
+
+.mock-nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+
+  .mock-logo {
+    width: 110px;
+    height: 22px;
+    margin-right: auto;
+    background: #c9d3e4;
+  }
+
+  .mock-link {
+    width: 64px;
+    height: 12px;
+  }
+}
+
+.mock-hero {
+  padding: 64px 0 40px;
+
+  .mock-line {
+    width: 46%;
+    height: 14px;
+    margin-top: 14px;
+  }
+
+  .mock-line--xl {
+    width: 62%;
+    height: 34px;
+    background: #cfd8e7;
+  }
+
+  .mock-line--lg {
+    width: 54%;
+    height: 34px;
+    margin-top: 10px;
+    background: #cfd8e7;
+  }
+}
+
+.mock-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+
+  span {
+    height: 150px;
+    border-radius: 18px;
+  }
+}
+
+.sheet {
+  position: relative;
+  max-width: 560px;
+  margin: -96px auto 160px;
+  padding: 28px;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 30px 80px -40px rgb(21 41 70 / 0.45), 0 0 0 1px rgb(21 41 70 / 0.06);
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.sheet-text {
+  margin: 12px 0 0;
+  max-width: 62ch;
+  color: #50607c;
+  line-height: 1.6;
+}
+
+.steps-list {
+  margin: 18px 0 0;
+  padding-left: 1.25rem;
+  line-height: 1.7;
+  list-style: decimal;
+}
+
+.snippet {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgb(21 41 70 / 0.08);
+
+  pre {
+    margin: 10px 0 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    border-radius: 14px;
+    background: #0b1530;
+    color: #d6e2ff;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+  }
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (max-width: 640px) {
+  .mock-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sheet {
+    margin: -60px 16px 140px;
+    padding: 22px;
+  }
+}

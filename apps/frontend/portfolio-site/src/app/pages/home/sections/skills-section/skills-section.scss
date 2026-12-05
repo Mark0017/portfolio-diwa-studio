@@ -1,0 +1,116 @@
+.skills {
+  background: var(--pf-surface);
+  border-block: 1px solid var(--pf-line);
+}
+.body {
+  display: grid;
+  gap: 2rem;
+}
+.skill-groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skill-group {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.4rem 0;
+  border-bottom: 1px solid var(--pf-line);
+}
+.skill-group:first-child {
+  padding-top: 0;
+}
+@media (min-width: 760px) {
+  .skill-group {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+}
+.skill-group-name {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding-top: 0.2rem;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+.skill-group-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.65rem;
+  background: var(--pf-wash);
+  color: var(--pf-blue);
+  font-size: 1rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chips .pf-chip {
+  background: var(--pf-paper);
+}
+.site-stack {
+  position: relative;
+  padding: 1.75rem;
+  overflow: hidden;
+  border-radius: var(--pf-radius);
+  background:
+    radial-gradient(80% 120% at 100% 0%, rgb(60 198 160 / 0.22), transparent 60%),
+    var(--pf-night);
+  color: #dfe6f5;
+}
+.site-stack::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--pf-diwa);
+}
+.site-stack-head {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.site-stack-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.8rem;
+  background: rgb(182 240 106 / 0.12);
+  color: var(--pf-lime);
+  font-size: 1.15rem;
+}
+.site-stack-name {
+  color: #fff;
+  font-size: 1.2rem;
+}
+.site-stack-note {
+  margin-top: 0.25rem;
+  color: #a9b6d6;
+  font-size: 0.95rem;
+}
+.site-stack-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.05);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.site-stack-chip i {
+  color: var(--pf-teal);
+}

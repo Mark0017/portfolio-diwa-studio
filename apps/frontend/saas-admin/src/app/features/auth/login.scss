@@ -1,0 +1,50 @@
+.login-aside {
+  background:
+    radial-gradient(80% 50% at 100% 0%, rgba(47, 111, 224, 0.35), transparent 70%),
+    radial-gradient(70% 45% at 0% 100%, rgba(60, 198, 160, 0.22), transparent 70%),
+    #0b1530;
+}
+
+.channel-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.875rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.channel-lamp {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 999px;
+  background: var(--color-live);
+  box-shadow: 0 0 0 4px rgba(182, 240, 106, 0.28);
+}
+
+.setup-steps {
+  counter-reset: step;
+}
+
+.setup-steps li {
+  position: relative;
+  padding-left: 2.75rem;
+  counter-increment: step;
+}
+
+.setup-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.625rem;
+  background: var(--color-signal-wash);
+  color: var(--color-signal-ink);
+  font-weight: 700;
+  font-size: 0.875rem;
+}

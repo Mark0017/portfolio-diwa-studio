@@ -1,0 +1,108 @@
+<section
+  class="vp"
+  [class.vp--light]="appearance().theme === 'light'"
+  [class.vp--bleed]="fullBleed()"
+  [style]="themeVars()"
+  [attr.role]="closable() ? 'dialog' : 'region'"
+  [attr.aria-labelledby]="headingId"
+  tabindex="-1"
+  (keydown.escape)="onEscape()"
+>
+  <header class="flex items-center gap-3 px-5 pt-5">
+    <span class="vp-avatar" aria-hidden="true">
+      @if (avatarUrl(); as url) {
+        <img [src]="url" alt="" />
+      } @else {
+        {{ initial() }}
+      }
+    </span>
+    <div class="min-w-0 flex-1">
+      <h1 [id]="headingId" class="m-0 truncate text-base leading-tight font-semibold">{{ name() }}</h1>
+      <p class="vp-muted m-0 mt-0.5 text-xs">{{ subtitle() }}</p>
+    </div>
+    @if (closable()) {
+      <button type="button" class="vp-icon-btn" (click)="closeRequested.emit()" aria-label="Close voice assistant" title="Close">
+        <app-icon name="x-lg" [size]="16" />
+      </button>
+    }
+  </header>
+
+  <div class="flex flex-none flex-col items-center px-6 pt-1 text-center">
+    <app-voice-orb
+      class="vp-orb"
+      [class.vp-orb--small]="transcriptVisible()"
+      [state]="client.state()"
+      [variant]="appearance().orbStyle"
+      [primary]="appearance().primary"
+      [secondary]="appearance().secondary"
+      [theme]="appearance().theme"
+      [levels]="client.levels"
+    />
+    <p class="m-0 text-[1.375rem] leading-tight font-semibold tracking-tight" [class.vp-error]="status().tone === 'error'">
+      {{ status().title }}
+    </p>
+    <p class="vp-muted m-0 mt-1.5 max-w-[32ch] text-sm leading-snug">{{ status().hint }}</p>
+    @if (client.notice(); as notice) {
+      <p class="vp-notice m-0 mt-3 text-xs">{{ notice }}</p>
+    }
+  </div>
+
+  <div class="min-h-0 flex-1 px-5 pt-4">
+    @if (transcriptVisible()) {
+      <ol #log class="vp-log" role="log" aria-label="Conversation transcript" aria-live="off" (scroll)="onLogScroll($event)">
+        @for (entry of client.transcript(); track entry.id) {
+          <li [class.vp-user]="entry.role === 'user'">
+            <span class="vp-who">{{ entry.role === 'user' ? 'You' : name() }}</span>
+            <p>
+              {{ entry.text.trim() }}
+              @if (entry.interrupted) {
+                <em class="vp-muted">(interrupted)</em>
+              }
+            </p>
+          </li>
+        }
+      </ol>
+    } @else if (introVisible()) {
+      <p class="vp-intro">
+        <app-icon name="shield-check" [size]="16" />
+        <span>Your browser will ask to use your microphone. {{ name() }} only hears you while a conversation is on.</span>
+      </p>
+    }
+  </div>
+
+  <footer class="flex items-center gap-3 px-5 pt-3 pb-4">
+    @if (client.phase() === 'connected') {
+      <button
+        type="button"
+        class="vp-round"
+        [attr.aria-pressed]="client.muted()"
+        [attr.aria-label]="client.muted() ? 'Unmute microphone' : 'Mute microphone'"
+        [title]="client.muted() ? 'Unmute microphone' : 'Mute microphone'"
+        (click)="client.toggleMute()"
+      >
+        <app-icon [name]="client.muted() ? 'mic-mute-fill' : 'mic-fill'" [size]="18" />
+      </button>
+    }
+    <button
+      #primaryButton
+      type="button"
+      class="vp-primary"
+      [class.vp-primary--end]="live()"
+      [disabled]="startDisabled()"
+      (click)="onPrimary()"
+    >
+      <app-icon [name]="primaryIcon()" [size]="16" />
+      <span>{{ primaryLabel() }}</span>
+    </button>
+    @if (client.secondsLeft() !== null) {
+      <span class="vp-timer" [class.vp-error]="(client.secondsLeft() ?? 0) <= 30" role="timer" [attr.aria-label]="timerLabel()">
+        {{ timerText() }} left
+      </span>
+    }
+  </footer>
+
+  @if (appearance().showBranding) {
+    <p class="vp-brand">{{ appearance().brandingText }}</p>
+  }
+  <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ client.announcement() }}</p>
+</section>

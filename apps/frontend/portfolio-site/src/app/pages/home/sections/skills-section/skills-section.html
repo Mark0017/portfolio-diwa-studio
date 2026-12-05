@@ -1,0 +1,44 @@
+<section id="skills" class="pf-section skills" aria-labelledby="skills-title">
+  <div class="pf-shell pf-rail">
+    <header class="pf-rail__head" appReveal>
+      <h2 id="skills-title" class="pf-heading">Skills and technologies</h2>
+      <p class="pf-lead">
+        Technologies and tools I've built with, spanning full-stack web development, AI, databases, and embedded
+        systems.
+      </p>
+    </header>
+
+    <div class="body">
+      <ul class="skill-groups">
+        @for (group of groups; track group.name) {
+          <li class="skill-group" appReveal>
+            <h3 class="skill-group-name">
+              <span class="skill-group-icon" aria-hidden="true"><i class="bi" [class]="group.icon"></i></span>
+              {{ group.name }}
+            </h3>
+            <ul class="chips" [attr.aria-label]="group.name">
+              @for (skill of group.skills; track skill) {
+                <li class="pf-chip"><i class="bi" [class]="iconFor(skill, group.icon)" aria-hidden="true"></i>{{ skill }}</li>
+              }
+            </ul>
+          </li>
+        }
+      </ul>
+
+      <div class="site-stack" appReveal>
+        <div class="site-stack-head">
+          <span class="site-stack-icon" aria-hidden="true"><i class="bi" [class]="stack.icon"></i></span>
+          <div>
+            <h3 class="site-stack-name">{{ stack.name }}</h3>
+            <p class="site-stack-note">{{ stack.note }}</p>
+          </div>
+        </div>
+        <ul class="chips" [attr.aria-label]="stack.name">
+          @for (skill of stack.skills; track skill) {
+            <li class="site-stack-chip"><i class="bi" [class]="iconFor(skill, stack.icon)" aria-hidden="true"></i>{{ skill }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>

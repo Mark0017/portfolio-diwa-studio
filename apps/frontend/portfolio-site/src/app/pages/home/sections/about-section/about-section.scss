@@ -1,0 +1,143 @@
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.body {
+  display: grid;
+  gap: 3.25rem;
+}
+.story {
+  display: grid;
+  gap: 1.15rem;
+  max-width: 64ch;
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+.story strong {
+  font-weight: 600;
+  color: var(--pf-navy);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--pf-line);
+}
+.facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.15rem;
+  padding: 1.1rem 0;
+}
+@media (min-width: 640px) {
+  .facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .facts > div + div {
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--pf-line);
+  }
+}
+.facts dt {
+  color: var(--pf-muted);
+  font-size: 0.875rem;
+}
+.facts dd {
+  margin: 0;
+  color: var(--pf-navy);
+  font: 600 1.75rem/1.1 var(--pf-display);
+  letter-spacing: -0.03em;
+}
+.journey {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+  margin: 1.25rem 0 0;
+  padding: 0 0 0 1.5rem;
+  list-style: none;
+  border-left: 2px solid var(--pf-line);
+}
+.journey li {
+  position: relative;
+}
+.journey li::before {
+  content: '';
+  position: absolute;
+  top: 0.4rem;
+  left: calc(-1.5rem - 6px);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--pf-blue);
+  border-radius: 50%;
+  background: var(--pf-paper);
+}
+.when {
+  color: var(--pf-blue);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.what {
+  margin-top: 0.2rem;
+  color: var(--pf-ink);
+}
+.what strong {
+  font-weight: 600;
+  color: var(--pf-navy);
+}
+.detail {
+  color: var(--pf-muted);
+  font-size: 0.95rem;
+}
+.split {
+  display: grid;
+  gap: 2.5rem;
+}
+@media (min-width: 760px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.focus {
+  display: grid;
+  gap: 1.1rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.focus-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--pf-navy);
+  font-weight: 600;
+}
+.focus-name i {
+  color: var(--pf-blue);
+}
+.focus-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.now {
+  padding: 1.5rem;
+}
+.avail {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  color: var(--pf-navy);
+  font-weight: 600;
+}
+.roles {
+  margin: 0.5rem 0 1.1rem;
+  color: var(--pf-muted);
+  font-size: 0.95rem;
+}

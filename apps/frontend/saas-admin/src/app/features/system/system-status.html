@@ -1,0 +1,64 @@
+<app-page-header
+  title="System status"
+  description="Check API health, database connectivity, and integration configuration."
+>
+  <button
+    type="button"
+    class="btn btn-quiet"
+    [disabled]="loading()"
+    (click)="load()"
+  >
+    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh status
+  </button>
+</app-page-header>
+
+@if (error(); as message) {
+  <app-error-state
+    title="Couldn't check system status"
+    [message]="message"
+    (retry)="load()"
+  />
+} @else if (loading()) {
+  <div class="panel panel-body" role="status" aria-busy="true">
+    <span class="sr-only">Checking system status…</span>
+    <app-skeleton [rows]="4" />
+  </div>
+} @else if (report(); as health) {
+  <section class="panel" aria-labelledby="health-title">
+    <div class="panel-head flex-wrap">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 id="health-title" class="panel-title">API health</h2>
+        <app-status-pill
+          [tone]="health.status === 'ok' ? 'live' : 'warn'"
+          [label]="health.status === 'ok' ? 'Responding' : 'Degraded'"
+        />
+      </div>
+      <p class="text-sm text-ink-3">
+        Checked
+        <time [attr.datetime]="health.time">{{ health.time | dateTime }}</time>
+      </p>
+    </div>
+    <ul class="divide-y divide-line">
+      @for (integration of integrations; track integration.key) {
+        @let status = checkStatus[health[integration.key]];
+        <li class="flex flex-wrap items-center gap-3 px-5 py-4">
+          <span
+            class="grid size-10 shrink-0 place-items-center rounded-xl bg-signal-wash text-signal-ink"
+            aria-hidden="true"
+          >
+            <i class="bi" [class]="integration.icon"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <h3 class="font-sans text-sm font-semibold">
+              {{ integration.name }}
+            </h3>
+            <p class="mt-0.5 text-sm text-ink-3">
+              {{ integration.description }}
+            </p>
+          </div>
+          <app-status-pill [tone]="status.tone" [label]="status.label" />
+        </li>
+      }
+    </ul>
+  </section>
+}

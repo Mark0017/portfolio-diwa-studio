@@ -1,0 +1,265 @@
+// Panel geometry: fills the iframe minus the gutter; full-bleed when the loader goes full-screen.
+:host {
+  position: fixed;
+  right: var(--diwa-gutter-panel);
+  bottom: var(--diwa-gutter-panel);
+  display: block;
+  width: min(var(--diwa-panel-w), calc(100vw - 2 * var(--diwa-gutter-panel)));
+  height: min(var(--diwa-panel-h), calc(100vh - 2 * var(--diwa-gutter-panel)));
+}
+
+:host(.is-left) {
+  right: auto;
+  left: var(--diwa-gutter-panel);
+}
+
+:host(.is-fullscreen) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.diwa-panel {
+  --r: var(--diwa-r-panel);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--diwa-surface);
+  color: var(--diwa-fg);
+  // Tight corner toward the launcher's corner: the panel grows out of it.
+  border-radius: var(--r) var(--r) var(--diwa-r-panel-tail) var(--r);
+  box-shadow:
+    0 16px 32px -16px rgb(21 41 70 / 0.42),
+    0 2px 6px rgb(21 41 70 / 0.08),
+    0 0 0 1px var(--diwa-line);
+  transform-origin: 100% 100%;
+  animation: diwa-panel-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+
+  &.is-closing {
+    animation: diwa-panel-out 0.16s ease-in both;
+  }
+}
+
+:host(.is-left) .diwa-panel {
+  border-radius: var(--r) var(--r) var(--r) var(--diwa-r-panel-tail);
+  transform-origin: 0 100%;
+}
+
+:host(.is-fullscreen) .diwa-panel {
+  border-radius: 0;
+  box-shadow: none;
+  animation-name: diwa-sheet-in;
+
+  &.is-closing {
+    animation-name: diwa-sheet-out;
+  }
+}
+
+.diwa-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 10px 14px 16px;
+  background: var(--diwa-primary);
+  color: var(--diwa-on-primary);
+  box-shadow: inset 0 -3px 0 var(--diwa-secondary);
+}
+
+.diwa-panel__subtitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.35;
+  opacity: 0.86;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.diwa-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--diwa-on-primary) 30%, transparent);
+}
+
+.diwa-avatar--initials {
+  background: var(--diwa-secondary);
+  color: var(--diwa-on-secondary);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.diwa-icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  color: inherit;
+  transition: background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.diwa-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--diwa-sunken);
+  color: var(--diwa-fg);
+  font-size: 12.5px;
+}
+
+.diwa-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--diwa-line) transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--diwa-accent);
+    outline-offset: -2px;
+  }
+}
+
+.diwa-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px 12px;
+}
+
+.diwa-jump {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 6px 14px;
+  border-radius: 999px;
+  background: var(--diwa-fg);
+  color: var(--diwa-surface);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 6px 16px -6px rgb(21 41 70 / 0.5);
+  transform: translateX(-50%);
+  animation: diwa-pop 0.2s ease-out both;
+
+  &:focus-visible {
+    outline: 2px solid var(--diwa-accent);
+    outline-offset: 2px;
+  }
+}
+
+.diwa-panel__composer {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--diwa-line);
+}
+
+.diwa-branding {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px 9px;
+  color: var(--diwa-muted);
+  font-size: 11px;
+}
+
+.diwa-branding__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #b6f06a;
+  box-shadow: 0 0 0 1px rgb(21 41 70 / 0.25);
+}
+
+.diwa-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px;
+  color: var(--diwa-muted);
+  font-size: 13.5px;
+  text-align: center;
+
+  h3 {
+    color: var(--diwa-fg);
+  }
+}
+
+.diwa-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: var(--diwa-raised);
+  color: var(--diwa-fg);
+}
+
+@keyframes diwa-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+
+@keyframes diwa-panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes diwa-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes diwa-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes diwa-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diwa-panel,
+  .diwa-panel.is-closing,
+  .diwa-jump {
+    animation: none !important;
+  }
+}

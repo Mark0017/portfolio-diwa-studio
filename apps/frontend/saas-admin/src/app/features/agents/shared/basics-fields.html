@@ -1,0 +1,46 @@
+<div [formGroup]="group()" class="grid gap-5 md:grid-cols-2">
+  @for (field of fields; track field.key) {
+    @let id = idPrefix() + field.key;
+    <div class="field">
+      <label class="field-label" [for]="id">{{ field.label }}</label>
+      <input
+        [id]="id"
+        class="input"
+        [type]="field.key === 'avatarUrl' ? 'url' : 'text'"
+        [formControlName]="field.key"
+        [attr.list]="field.key === 'category' && categories().length ? idPrefix() + 'categories' : null"
+        [attr.aria-describedby]="field.hint ? id + '-hint' : null"
+        [attr.aria-invalid]="error(field.key, field.label) ? true : null"
+        [attr.aria-required]="field.key === 'name' ? true : null"
+      />
+      @if (field.hint) {
+        <p [id]="id + '-hint'" class="field-hint">{{ field.hint }}</p>
+      }
+      @if (error(field.key, field.label); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+    </div>
+  }
+  @if (categories().length) {
+    <datalist [id]="idPrefix() + 'categories'">
+      @for (category of categories(); track category) {
+        <option [value]="category"></option>
+      }
+    </datalist>
+  }
+  @for (field of descriptions; track field.key) {
+    @let id = idPrefix() + field.key;
+    <div class="field">
+      <label class="field-label" [for]="id">{{ field.label }}</label>
+      <textarea [id]="id" class="textarea" rows="3" [formControlName]="field.key"
+        [attr.aria-invalid]="error(field.key, field.label) ? true : null"></textarea>
+      @if (error(field.key, field.label); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+    </div>
+  }
+  <div class="md:col-span-2">
+    <p class="field-label mb-2">Key features</p>
+    <app-list-editor formControlName="features" label="Feature" />
+  </div>
+</div>

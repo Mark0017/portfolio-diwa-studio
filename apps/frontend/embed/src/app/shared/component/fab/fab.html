@@ -1,0 +1,27 @@
+<button
+  #button
+  type="button"
+  class="diwa-fab"
+  [class.has-label]="!!label()"
+  [class.is-nudging]="nudging()"
+  [attr.aria-label]="ariaLabel()"
+  aria-haspopup="dialog"
+  aria-expanded="false"
+  aria-controls="diwa-panel"
+  (click)="activate.emit()"
+  (animationend)="nudging.set(false)"
+>
+  <span class="diwa-fab__face">
+    @if (avatarUrl() && avatarOk()) {
+      <img [src]="avatarUrl()" alt="" width="40" height="40" (error)="avatarOk.set(false)" />
+    } @else {
+      <app-icon name="chat" [size]="24" />
+    }
+  </span>
+  @if (label()) {
+    <span class="diwa-fab__label">{{ label() }}</span>
+  }
+  @if (unread()) {
+    <span class="diwa-fab__badge"></span>
+  }
+</button>

@@ -1,0 +1,110 @@
+<section
+  id="diwa-panel"
+  class="diwa-panel"
+  [class.is-closing]="closing()"
+  role="dialog"
+  aria-modal="false"
+  aria-labelledby="diwa-title"
+  (keydown.escape)="closeRequested.emit()"
+>
+  <header class="diwa-panel__header">
+    <div class="relative shrink-0">
+      @if (agent().avatarUrl && avatarOk()) {
+        <img class="diwa-avatar" [src]="agent().avatarUrl" alt="" width="40" height="40" (error)="avatarOk.set(false)" />
+      } @else {
+        <span class="diwa-avatar diwa-avatar--initials" aria-hidden="true">{{ initials() }}</span>
+      }
+      <app-status-indicator class="absolute -right-0.5 -bottom-0.5" [state]="chat.connection()" />
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <h2 id="diwa-title" class="truncate text-[15px] leading-5 font-semibold">{{ name() }}</h2>
+      <p class="diwa-panel__subtitle">{{ subtitle() }}</p>
+    </div>
+
+    <button
+      type="button"
+      class="diwa-icon-btn"
+      aria-label="Start a new conversation"
+      title="New conversation"
+      [disabled]="!chat.canReset()"
+      (click)="newConversation()"
+    >
+      <app-icon name="restart" [size]="15" />
+    </button>
+    <button type="button" class="diwa-icon-btn" data-close aria-label="Close chat" title="Close" (click)="closeRequested.emit()">
+      <app-icon name="close" [size]="15" />
+    </button>
+  </header>
+
+  @if (chat.connection() === 'offline') {
+    <p class="diwa-banner" role="status">
+      <app-icon name="wifi-off" [size]="14" />
+      You’re offline. Check your connection, then try again.
+    </p>
+  }
+
+  @if (chat.unavailable(); as reason) {
+    <div class="diwa-empty">
+      <span class="diwa-empty__icon"><app-icon name="plug" [size]="22" /></span>
+      <h3 class="text-[15px] font-semibold">Chat is unavailable</h3>
+      <p>{{ reason }} Please try again later.</p>
+    </div>
+  } @else {
+    <div class="relative min-h-0 flex-1">
+      <div
+        #scroller
+        class="diwa-scroll"
+        role="region"
+        aria-label="Conversation"
+        tabindex="0"
+        (scroll)="onScroll()"
+      >
+        <div class="diwa-thread">
+          @if (greeting(); as hello) {
+            <app-transcript-message [message]="hello" [agentName]="name()" [actions]="false" />
+          }
+          @for (message of chat.messages(); track message.id) {
+            <app-transcript-message [message]="message" [agentName]="name()" (retry)="chat.retry($event)" />
+          }
+          @if (chat.limitReached()) {
+            <div class="diwa-notice">
+              <app-icon name="hourglass" [size]="16" class="mt-0.5" />
+              <div>
+                <p class="font-semibold">This conversation is full</p>
+                <p class="diwa-notice__text">It reached its message limit. Start a new one to keep chatting. Your last message will be ready to send.</p>
+                <button type="button" class="diwa-solid-btn mt-2.5" (click)="newConversation()">Start new conversation</button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (showJump()) {
+        <button type="button" class="diwa-jump" (click)="jumpToLatest()">
+          New messages
+          <app-icon name="arrow-down" [size]="15" />
+        </button>
+      }
+    </div>
+
+    <app-composer
+      class="diwa-panel__composer"
+      [value]="chat.draft()"
+      (valueChange)="chat.draft.set($event)"
+      [maxChars]="agent().limits.maxMessageChars"
+      [sending]="chat.sending()"
+      [disabled]="chat.limitReached()"
+      [agentName]="name()"
+      [placeholder]="chat.limitReached() ? 'Start a new conversation to continue' : 'Write a message…'"
+      (send)="onSend($event)"
+      (stop)="chat.stop()"
+    />
+  }
+
+  @if (branding(); as text) {
+    <p class="diwa-branding"><span class="diwa-branding__dot" aria-hidden="true"></span>{{ text }}</p>
+  }
+
+  <div class="sr-only" aria-live="polite" aria-atomic="true">{{ chat.announcement() }}</div>
+</section>

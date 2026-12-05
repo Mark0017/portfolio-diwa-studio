@@ -1,0 +1,154 @@
+<div class="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+  <section class="login-aside relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex" aria-label="About DIWA">
+    <div class="flex items-center gap-3">
+      <app-brand-mark [size]="44" />
+      <div class="leading-tight">
+        <p class="font-display text-xl font-semibold tracking-[0.04em]">DIWA</p>
+        <p class="text-sm text-[#9fb0d3]">AI Agents control panel</p>
+      </div>
+    </div>
+
+    <div class="max-w-md">
+      <p class="font-display text-[2.125rem] font-semibold leading-[1.15] text-white">
+        Build an agent once. Put it to work everywhere you are.
+      </p>
+      <p class="mt-4 text-[#b7c3de]">
+        Write its instructions, give it knowledge, test it in the playground, then switch on the channels it should answer on.
+      </p>
+
+      <ul class="mt-10 space-y-3" aria-label="Deployment channels">
+        @for (channel of channels; track channel.label) {
+          <li class="channel-row">
+            <span class="channel-lamp" aria-hidden="true"></span>
+            <i class="bi text-lg text-[#cfe0ff]" [class]="channel.icon" aria-hidden="true"></i>
+            <span class="flex-1">
+              <span class="block font-medium text-white">{{ channel.label }}</span>
+              <span class="block text-sm text-[#9fb0d3]">{{ channel.note }}</span>
+            </span>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <p class="text-xs text-[#7f90b6]">Private workspace. Only the platform owner can sign in.</p>
+  </section>
+
+  <main class="flex items-center justify-center px-5 py-12 sm:px-10">
+    <div class="w-full max-w-[26rem]">
+      <div class="mb-8 flex items-center gap-3 lg:hidden">
+        <app-brand-mark [size]="40" />
+        <div class="leading-tight">
+          <p class="font-display text-lg font-semibold tracking-[0.04em]">DIWA</p>
+          <p class="text-sm text-ink-3">AI Agents control panel</p>
+        </div>
+      </div>
+
+      @if (!auth.configured) {
+        <h1 class="text-[1.75rem] font-semibold">Connect Supabase to sign in</h1>
+        <p class="mt-2 text-ink-2">
+          The control panel uses Supabase Auth, but no Supabase project is configured for this build yet.
+        </p>
+        <ol class="setup-steps mt-6 space-y-4">
+          <li>
+            <p class="font-semibold">Copy your project keys</p>
+            <p class="text-sm text-ink-2">In Supabase, open Project settings, then API. Copy the project URL and the publishable (anon) key. Both are safe to ship to the browser.</p>
+          </li>
+          <li>
+            <p class="font-semibold">Add them to the environment file</p>
+            <p class="text-sm text-ink-2">
+              Set <code class="kbd-inline">supabaseUrl</code> and <code class="kbd-inline">supabaseAnonKey</code> in
+              <code class="kbd-inline">apps/frontend/saas-admin/src/environments/environment.ts</code>
+              (and <code class="kbd-inline">environment.prod.ts</code> for production builds).
+            </p>
+          </li>
+          <li>
+            <p class="font-semibold">Create the owner account</p>
+            <p class="text-sm text-ink-2">
+              In Authentication, then Users, add a user with email and password. Put that user's ID in the API's
+              <code class="kbd-inline">OWNER_USER_ID</code> environment variable. No other account can sign in.
+            </p>
+          </li>
+          <li>
+            <p class="font-semibold">Restart the app</p>
+            <p class="text-sm text-ink-2">Run <code class="kbd-inline">npx nx serve saas-admin</code> again and reload this page.</p>
+          </li>
+        </ol>
+      } @else {
+        <h1 class="text-[1.75rem] font-semibold">Sign in</h1>
+        <p class="mt-1.5 text-ink-2">Use the owner account for this platform.</p>
+
+        @if (notice(); as n) {
+          <div
+            class="mt-6 flex items-start gap-3 rounded-xl px-4 py-3 text-sm"
+            [class]="n.tone === 'danger' ? 'bg-danger-wash text-danger-ink' : n.tone === 'warn' ? 'bg-amber-wash text-amber-ink' : 'bg-signal-wash text-signal-ink'"
+            role="alert"
+          >
+            <i class="bi mt-0.5" [class]="n.tone === 'danger' ? 'bi-shield-x' : n.tone === 'warn' ? 'bi-clock-history' : 'bi-info-circle'" aria-hidden="true"></i>
+            <p>{{ n.text }}</p>
+          </div>
+        }
+
+        <form class="mt-6 space-y-5" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <div class="field">
+            <label class="field-label" for="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              class="input input-lg"
+              formControlName="email"
+              autocomplete="username"
+              [attr.aria-invalid]="invalid('email') ? true : null"
+              [attr.aria-describedby]="invalid('email') ? 'email-error' : null"
+            />
+            @if (invalid('email')) {
+              <p id="email-error" class="field-error">Enter the email address of the owner account.</p>
+            }
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="password">Password</label>
+            <div class="relative">
+              <input
+                id="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                class="input input-lg pr-12"
+                formControlName="password"
+                autocomplete="current-password"
+                [attr.aria-invalid]="invalid('password') ? true : null"
+                [attr.aria-describedby]="invalid('password') ? 'password-error' : null"
+              />
+              <button
+                type="button"
+                class="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-ink-3 hover:bg-mist hover:text-ink"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="showPassword()"
+                (click)="showPassword.set(!showPassword())"
+              >
+                <i class="bi" [class]="showPassword() ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
+              </button>
+            </div>
+            @if (invalid('password')) {
+              <p id="password-error" class="field-error">Enter your password.</p>
+            }
+          </div>
+
+          @if (error()) {
+            <p class="rounded-xl bg-danger-wash px-4 py-3 text-sm text-danger-ink" role="alert">{{ error() }}</p>
+          }
+
+          <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="busy()">
+            @if (busy()) {
+              <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Signing in…
+            } @else {
+              Sign in
+            }
+          </button>
+        </form>
+
+        <p class="mt-8 text-sm text-ink-3">
+          There is no sign-up. To change the owner, update <code class="kbd-inline">OWNER_USER_ID</code> on the API.
+        </p>
+      }
+    </div>
+  </main>
+</div>

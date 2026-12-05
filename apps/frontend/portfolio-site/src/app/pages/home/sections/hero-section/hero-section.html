@@ -1,0 +1,48 @@
+<section id="top" class="hero-band" aria-labelledby="hero-title">
+  <div class="fx-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="fx-grid" aria-hidden="true"></div>
+
+  <div class="inner pf-shell">
+    <div class="intro">
+      <div class="identity fx-rise" style="--i: 0">
+        <span class="fx-halo portrait">
+          <img
+            [ngSrc]="profile.photo.src"
+            width="132"
+            height="132"
+            priority
+            [alt]="profile.photo.alt"
+          />
+        </span>
+        <div class="standing">
+          <p class="available"><span class="pf-dot" aria-hidden="true"></span>{{ profile.availability.label }}</p>
+          <ul class="badges" aria-label="Highlights">
+            @for (badge of profile.badges; track badge) {
+              <li class="pf-chip">{{ badge }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+
+      <h1 id="hero-title" class="title fx-rise" style="--i: 1">
+        @for (line of nameLines; track $index) {
+          <span>{{ line }}</span>
+        }
+      </h1>
+      <p class="role fx-rise" style="--i: 2">{{ profile.role }}. {{ profile.headline }}.</p>
+      <p class="lede fx-rise" style="--i: 3">{{ profile.intro }}</p>
+
+      <div class="actions fx-rise" style="--i: 4">
+        <a class="pf-button pf-button--primary" href="#projects">
+          <i class="bi bi-grid-1x2" aria-hidden="true"></i>View projects
+        </a>
+        <a class="pf-button pf-button--ghost" href="#contact">
+          <i class="bi bi-envelope" aria-hidden="true"></i>Contact me
+        </a>
+      </div>
+      <app-social-links class="socials fx-rise" style="--i: 5" />
+    </div>
+
+    <app-hero-assistant class="assistant fx-rise" style="--i: 3" />
+  </div>
+</section>

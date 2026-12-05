@@ -1,0 +1,212 @@
+<app-page-header
+  title="Inbox"
+  description="Messages submitted through your portfolio contact form."
+>
+  @if (result(); as page) {
+    <app-status-pill
+      [tone]="page.unread ? 'info' : 'idle'"
+      [label]="(page.unread | num) + ' unread'"
+      icon="bi-envelope"
+    />
+  }
+</app-page-header>
+
+@if (error(); as message) {
+  <app-error-state
+    title="Couldn't load the inbox"
+    [message]="message"
+    (retry)="load()"
+  />
+} @else if (loading()) {
+  <div class="panel panel-body" role="status" aria-busy="true">
+    <span class="sr-only">Loading contact messages…</span>
+    <app-skeleton variant="table" />
+  </div>
+} @else if (result(); as page) {
+  @if (page.items.length === 0) {
+    <div class="panel">
+      <app-empty-state
+        title="Your inbox is empty"
+        message="New messages from the portfolio contact form will appear here."
+      />
+    </div>
+  } @else {
+    @let activeMessage = selected();
+    <div
+      class="grid items-start gap-5 lg:grid-cols-[minmax(17rem,23rem)_minmax(0,1fr)]"
+    >
+      <section
+        class="panel min-w-0 lg:block"
+        [class.hidden]="activeMessage !== null"
+        aria-labelledby="inbox-list-title"
+      >
+        <div class="panel-head">
+          <h2
+            #listTitle
+            id="inbox-list-title"
+            class="panel-title"
+            tabindex="-1"
+          >
+            Messages
+          </h2>
+        </div>
+        <ul class="divide-y divide-line">
+          @for (message of page.items; track message.id) {
+            <li>
+              <button
+                type="button"
+                class="block w-full min-w-0 px-4 py-3.5 text-left hover:bg-mist focus-visible:outline-offset-[-2px]"
+                [class.bg-signal-wash]="message.id === activeMessage?.id"
+                [attr.aria-pressed]="message.id === activeMessage?.id"
+                [disabled]="busy()"
+                (click)="open(message.id)"
+              >
+                <span class="flex items-center gap-2">
+                  <i
+                    class="bi shrink-0 text-xs"
+                    [class]="
+                      message.readAt
+                        ? 'bi-envelope-open text-ink-3'
+                        : 'bi-envelope-fill text-signal-ink'
+                    "
+                    aria-hidden="true"
+                  ></i>
+                  <span class="sr-only">{{
+                    message.readAt ? 'Read' : 'Unread'
+                  }}</span>
+                  <span
+                    class="min-w-0 flex-1 truncate text-sm"
+                    [class.font-semibold]="!message.readAt"
+                    >{{ message.name }}</span
+                  >
+                  <time
+                    class="shrink-0 text-xs text-ink-3"
+                    [attr.datetime]="message.createdAt"
+                    [attr.title]="message.createdAt | dateTime"
+                  >
+                    {{ message.createdAt | relativeTime }}
+                  </time>
+                </span>
+                <span class="mt-1 block truncate text-sm font-medium">{{
+                  message.subject || 'No subject'
+                }}</span>
+                <span class="block truncate text-xs text-ink-3">{{
+                  message.message
+                }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (activeMessage) {
+        <section
+          class="panel min-w-0"
+          aria-labelledby="inbox-message-title"
+          [attr.aria-busy]="busy()"
+        >
+          <div class="border-b border-line p-5">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm -ml-2 mb-3 lg:hidden"
+              [disabled]="busy()"
+              (click)="close()"
+            >
+              <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to
+              messages
+            </button>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h2
+                  #messageTitle
+                  id="inbox-message-title"
+                  class="panel-title wrap-anywhere"
+                  tabindex="-1"
+                >
+                  {{ activeMessage.subject || 'No subject' }}
+                </h2>
+                <p class="mt-1 text-sm wrap-anywhere">
+                  {{ activeMessage.name }}
+                </p>
+                <a
+                  [href]="replyLink(activeMessage.email)"
+                  class="link-signal text-sm wrap-anywhere"
+                  >{{ activeMessage.email }}</a
+                >
+                <p class="mt-1 text-xs text-ink-3">
+                  <time [attr.datetime]="activeMessage.createdAt">{{
+                    activeMessage.createdAt | dateTime
+                  }}</time>
+                </p>
+              </div>
+              <app-status-pill
+                [tone]="activeMessage.readAt ? 'idle' : 'info'"
+                [label]="activeMessage.readAt ? 'Read' : 'Unread'"
+              />
+            </div>
+          </div>
+          <div class="panel-body">
+            <p class="whitespace-pre-wrap wrap-anywhere">
+              {{ activeMessage.message }}
+            </p>
+            @if (activeMessage.origin) {
+              <p class="mt-5 text-xs text-ink-3 wrap-anywhere">
+                Origin · {{ activeMessage.origin }}
+              </p>
+            }
+          </div>
+          <div
+            class="flex flex-wrap items-center gap-2 border-t border-line px-5 py-4"
+          >
+            <button
+              type="button"
+              class="btn btn-quiet btn-sm"
+              [disabled]="busy()"
+              (click)="mark(activeMessage)"
+            >
+              <i
+                class="bi"
+                [class]="
+                  activeMessage.readAt ? 'bi-envelope' : 'bi-envelope-open'
+                "
+                aria-hidden="true"
+              ></i>
+              {{ activeMessage.readAt ? 'Mark as unread' : 'Mark as read' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm text-danger-ink"
+              [disabled]="busy()"
+              (click)="remove(activeMessage)"
+            >
+              <i class="bi bi-trash3" aria-hidden="true"></i> Delete
+            </button>
+          </div>
+        </section>
+      } @else {
+        <div class="panel hidden lg:block">
+          <app-empty-state
+            [compact]="true"
+            icon="bi-envelope-open"
+            title="Select a message"
+          />
+        </div>
+      }
+    </div>
+
+    <div
+      class="mt-2 lg:block"
+      [class.hidden]="activeMessage !== null"
+      [attr.inert]="busy() ? '' : null"
+    >
+      <app-pagination
+        [page]="page.page"
+        [pageSize]="page.pageSize"
+        [total]="page.total"
+        [totalPages]="page.totalPages"
+        noun="messages"
+        (pageChange)="load($event)"
+      />
+    </div>
+  }
+}

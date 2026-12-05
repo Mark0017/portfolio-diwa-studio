@@ -1,0 +1,60 @@
+@switch (view()) {
+  @case ('not-installed') {
+    <main class="standalone">
+      <div class="standalone-card">
+        <app-voice-orb class="standalone-orb" variant="minimal" [theme]="'light'" />
+        <h1 class="m-0 text-xl font-semibold tracking-tight">This voice assistant lives on a website</h1>
+        <p class="m-0 mt-2 text-sm leading-relaxed text-[#50607c]">
+          It opens when a site that installed it loads the orb script. If you manage the assistant, copy the install
+          snippet from the DIWA admin and add it to your site.
+        </p>
+      </div>
+    </main>
+  }
+  @case ('loading') {}
+  @default {
+    @if (open()) {
+      <div class="stage" [class.stage--bleed]="fullBleed()">
+        <app-voice-panel
+          [class.is-leaving]="leaving()"
+          [style.--vp-origin]="isLeft() ? '0 100%' : '100% 100%'"
+          [appearance]="appearance()"
+          [avatarUrl]="agent()?.avatarUrl ?? null"
+          [closable]="true"
+          [fullBleed]="fullBleed()"
+          [showTranscript]="agent()?.voice?.showTranscript ?? true"
+          [blockedTitle]="loadIssue()?.title ?? null"
+          [blockedDetail]="loadIssue()?.detail ?? null"
+          [autofocus]="focusPanel()"
+          (startRequested)="startConversation()"
+          (closeRequested)="closePanel(true)"
+        />
+      </div>
+    } @else {
+      <div #launcherWrap class="launcher-wrap" [class.launcher-wrap--left]="isLeft()">
+        <button
+          #launcherButton
+          type="button"
+          class="launcher"
+          [class.launcher--dark]="appearance().theme === 'dark'"
+          [attr.aria-label]="launcherAria()"
+          (click)="openPanel(true)"
+        >
+          @if (launcherText(); as text) {
+            <span class="launcher-label" aria-hidden="true">{{ text }}</span>
+          }
+          <app-voice-orb
+            class="launcher-orb"
+            [mini]="true"
+            [state]="launcherState()"
+            [variant]="appearance().orbStyle"
+            [primary]="appearance().primary"
+            [secondary]="appearance().secondary"
+            [theme]="appearance().theme"
+            [levels]="client.levels"
+          />
+        </button>
+      </div>
+    }
+  }
+}

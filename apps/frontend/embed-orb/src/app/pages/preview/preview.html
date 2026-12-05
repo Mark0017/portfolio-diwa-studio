@@ -1,0 +1,77 @@
+<div class="host">
+  <header class="bar">
+    <span class="bar-brand">DIWA AI Agents</span>
+    <span class="bar-note">Live preview of the voice assistant</span>
+  </header>
+
+  <!-- Stand-in website content, purely decorative. -->
+  <div class="mock" aria-hidden="true">
+    <div class="mock-nav">
+      <span class="mock-logo"></span>
+      <span class="mock-link"></span><span class="mock-link"></span><span class="mock-link"></span>
+    </div>
+    <div class="mock-hero">
+      <span class="mock-line mock-line--xl"></span>
+      <span class="mock-line mock-line--lg"></span>
+      <span class="mock-line"></span>
+    </div>
+    <div class="mock-grid">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <main class="sheet">
+    @switch (status()) {
+      @case ('missing') {
+        <h1 class="sheet-title">Choose an agent to preview</h1>
+        <p class="sheet-text">
+          Open this page with an agent id, for example <code>/preview?agentId=YOUR_AGENT_ID</code>. The admin’s
+          deployment tab links here with the right id.
+        </p>
+      }
+      @case ('error') {
+        <h1 class="sheet-title">This assistant can’t be previewed</h1>
+        <div role="alert" class="alert alert-error alert-soft mt-4 items-start">
+          <div>
+            <p class="m-0 font-semibold">{{ error()?.message }}</p>
+            @if (error()?.code; as code) {
+              <p class="m-0 mt-1 text-xs opacity-80">Error code {{ code }}</p>
+            }
+          </div>
+        </div>
+        <p class="sheet-text">{{ errorHint() }}</p>
+      }
+      @default {
+        <h1 class="sheet-title">
+          @if (status() === 'live') {
+            {{ agentName() ?? 'Your assistant' }} is live on this page
+          } @else {
+            Loading the assistant…
+          }
+        </h1>
+        <p class="sheet-text">
+          This page stands in for a website that installed the orb. The orb in the
+          {{ corner() === 'bottom-left' ? 'bottom-left' : 'bottom-right' }} corner is the real assistant, and
+          conversations here are saved like any other.
+        </p>
+        <ol class="steps-list">
+          <li>Select the orb to open the voice panel.</li>
+          <li>Choose <strong>Start conversation</strong> and allow the microphone.</li>
+          <li>Talk naturally. You can interrupt while it speaks.</li>
+        </ol>
+      }
+    }
+
+    @if (agentId) {
+      <section class="snippet" aria-labelledby="snippet-title">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="snippet-title" class="m-0 text-sm font-semibold">Install snippet</h2>
+          <button type="button" class="btn btn-sm btn-ghost" (click)="copySnippet()">
+            {{ copied() ? 'Copied' : 'Copy' }}
+          </button>
+        </div>
+        <pre><code>{{ snippet() }}</code></pre>
+      </section>
+    }
+  </main>
+</div>

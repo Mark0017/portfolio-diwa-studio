@@ -1,0 +1,193 @@
+<app-page-header title="Overview" description="Activity across all your agents, from recorded conversations and usage.">
+  @if (playgroundAgent(); as agent) {
+    <a [routerLink]="['/agents', agent.id, 'playground']" class="btn btn-quiet">
+      <i class="bi bi-chat-square-dots" aria-hidden="true"></i> Open playground
+    </a>
+  }
+  <a routerLink="/agents/new" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New agent</a>
+</app-page-header>
+
+@if (error(); as message) {
+  <app-error-state title="Couldn't load the dashboard" [message]="message" (retry)="load()" />
+} @else if (loading() && !overview()) {
+  <div class="space-y-6" role="status" aria-busy="true">
+    <span class="sr-only">Loading dashboard…</span>
+    <div class="skeleton h-28 w-full rounded-2xl"></div>
+    <div class="grid gap-6 xl:grid-cols-3">
+      <div class="skeleton h-80 rounded-2xl xl:col-span-2"></div>
+      <div class="skeleton h-80 rounded-2xl"></div>
+    </div>
+  </div>
+} @else if (overview(); as o) {
+  @if (isEmpty()) {
+    <section class="panel mb-6 overflow-hidden">
+      <div class="welcome grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center md:p-8">
+        <div>
+          <h2 class="text-2xl font-semibold">Create your first agent</h2>
+          <p class="mt-2 max-w-[60ch] text-ink-2">
+            Give it instructions and knowledge, test it in the playground, then switch on the portfolio, chat widget or voice orb when it's ready.
+          </p>
+        </div>
+        <a routerLink="/agents/new" class="btn btn-primary btn-lg"><i class="bi bi-plus-lg" aria-hidden="true"></i> New agent</a>
+      </div>
+    </section>
+  }
+
+  <!-- KPI strip: one surface, divided by hairlines -->
+  <section class="panel kpi-strip mb-6" aria-label="Key figures">
+    <div class="kpi">
+      <p class="kpi-label">Agents</p>
+      <p class="kpi-value">{{ o.agents.total | compact }}</p>
+      <p class="kpi-note">
+        <span class="text-live-ink"><i class="bi bi-circle-fill text-[0.45rem] align-middle" aria-hidden="true"></i> {{ o.agents.active }} active</span>
+        <span class="text-ink-3">{{ o.agents.inactive }} inactive</span>
+      </p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Conversations</p>
+      <p class="kpi-value">{{ o.conversations.total | compact }}</p>
+      <p class="kpi-note">
+        <span class="text-ink-2">{{ o.conversations.last7Days | compact }} in the last 7 days</span>
+      </p>
+      @if (change(); as c) {
+        <p class="kpi-delta" [class.text-live-ink]="c.direction === 'up'" [class.text-danger-ink]="c.direction === 'down'" [class.text-ink-3]="c.direction === 'flat'">
+          <i class="bi" [class]="c.direction === 'up' ? 'bi-arrow-up-right' : c.direction === 'down' ? 'bi-arrow-down-right' : 'bi-dash'" aria-hidden="true"></i>
+          {{ c.text }}
+        </p>
+      }
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Messages</p>
+      <p class="kpi-value">{{ o.messages.total | compact }}</p>
+      <p class="kpi-note text-ink-3">All channels, all time</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Tokens, last 30 days</p>
+      <p class="kpi-value">{{ o.tokens.last30Days | compact }}</p>
+      <p class="kpi-note text-ink-3">{{ o.tokens.total | compact }} all time</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Voice sessions</p>
+      <p class="kpi-value">{{ o.conversations.voice | compact }}</p>
+      <p class="kpi-note text-ink-3">Orb and voice playground</p>
+    </div>
+  </section>
+
+  <div class="grid gap-6 xl:grid-cols-3">
+    <section class="panel xl:col-span-2" aria-labelledby="daily-title">
+      <div class="panel-head">
+        <h2 id="daily-title" class="panel-title">Daily activity</h2>
+        <span class="text-sm text-ink-3">Last {{ o.daily.length }} days</span>
+      </div>
+      <div class="panel-body">
+        <app-daily-chart [points]="o.daily" />
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="source-title">
+      <div class="panel-head">
+        <h2 id="source-title" class="panel-title">Conversations by channel</h2>
+      </div>
+      <div class="panel-body">
+        <app-source-breakdown [data]="o.bySource" />
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="usage-title">
+      <div class="panel-head">
+        <h2 id="usage-title" class="panel-title">Conversations by agent</h2>
+        <a routerLink="/agents" class="link-signal text-sm">All agents</a>
+      </div>
+      <div class="panel-body">
+        <app-agent-usage [data]="o.perAgent" />
+      </div>
+    </section>
+
+    <section class="panel xl:col-span-2" aria-labelledby="recent-title">
+      <div class="panel-head">
+        <h2 id="recent-title" class="panel-title">Recent conversations</h2>
+        <a routerLink="/conversations" class="link-signal text-sm">View all</a>
+      </div>
+      @if (o.recentConversations.length) {
+        <ul class="divide-y divide-line">
+          @for (c of o.recentConversations; track c.id) {
+            <li>
+              <a [routerLink]="['/conversations', c.id]" class="flex items-center gap-3 px-5 py-3.5 hover:bg-[#fafbff]">
+                <app-agent-avatar [name]="c.agent.name" [url]="c.agent.avatarUrl" [size]="34" />
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-semibold text-ink">{{ c.agent.name }}</p>
+                  <p class="truncate text-sm text-ink-2">{{ c.preview || 'No visitor message yet' }}</p>
+                </div>
+                <div class="hidden shrink-0 flex-col items-end gap-1 sm:flex">
+                  <span class="text-xs text-ink-3">{{ c.lastMessageAt | relativeTime }}</span>
+                  <span class="inline-flex items-center gap-1 text-xs font-medium text-ink-2">
+                    <i class="bi" [class]="c.channel === 'VOICE' ? 'bi-mic' : 'bi-chat-left-text'" aria-hidden="true"></i>
+                    {{ sourceLabels[c.source] }}
+                  </span>
+                </div>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-empty-state [compact]="true" icon="bi-chat-square-text" title="No conversations yet" message="Conversations from the portfolio, chat widget, voice orb and playground show up here." />
+      }
+    </section>
+
+    <section class="panel xl:col-span-2" aria-labelledby="activity-title">
+      <div class="panel-head">
+        <h2 id="activity-title" class="panel-title">Recent activity</h2>
+      </div>
+      @if (o.recentActivity.length) {
+        <ol class="activity-feed px-5 py-4">
+          @for (item of o.recentActivity; track item.id) {
+            <li class="flex gap-3 py-2">
+              <span class="activity-icon" aria-hidden="true"><i class="bi" [class]="icon(item.action)"></i></span>
+              <p class="min-w-0 flex-1 pt-1 text-sm text-ink">{{ item.summary }}</p>
+              <time class="shrink-0 pt-1 text-xs text-ink-3" [attr.datetime]="item.createdAt">{{ item.createdAt | relativeTime }}</time>
+            </li>
+          }
+        </ol>
+      } @else {
+        <app-empty-state [compact]="true" icon="bi-clock-history" title="Nothing has happened yet" message="Changes you make to agents, knowledge and deployments are listed here." />
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="quick-title">
+      <div class="panel-head">
+        <h2 id="quick-title" class="panel-title">Quick actions</h2>
+      </div>
+      <div class="panel-body space-y-2">
+        <a routerLink="/agents/new" class="quick-action">
+          <i class="bi bi-plus-circle" aria-hidden="true"></i>
+          <span><span class="block font-semibold">New agent</span><span class="block text-xs text-ink-3">Start blank or from a template</span></span>
+        </a>
+        <a routerLink="/agents" class="quick-action">
+          <i class="bi bi-sliders" aria-hidden="true"></i>
+          <span><span class="block font-semibold">Manage agents</span><span class="block text-xs text-ink-3">Edit, deploy, duplicate or pause</span></span>
+        </a>
+        @if (playgroundAgent(); as agent) {
+          <a [routerLink]="['/agents', agent.id, 'playground']" class="quick-action">
+            <i class="bi bi-chat-square-dots" aria-hidden="true"></i>
+            <span><span class="block font-semibold">Open playground</span><span class="block truncate text-xs text-ink-3">Test {{ agent.name }}</span></span>
+          </a>
+        }
+      </div>
+      @if (recentAgents().length) {
+        <div class="border-t border-line px-5 py-4">
+          <h3 class="mb-3 text-sm font-semibold text-ink-2">Recently edited</h3>
+          <ul class="space-y-3">
+            @for (agent of recentAgents(); track agent.id) {
+              <li class="flex items-center gap-3">
+                <app-agent-avatar [name]="agent.name" [url]="agent.avatarUrl" [color]="agent.primaryColor" [size]="30" />
+                <a [routerLink]="['/agents', agent.id]" class="min-w-0 flex-1 truncate text-sm font-medium hover:text-signal-ink">{{ agent.name }}</a>
+                <app-agent-status [status]="agent.status" />
+                <a [routerLink]="['/agents', agent.id, 'playground']" class="btn btn-ghost btn-xs" [attr.aria-label]="'Test ' + agent.name">Test</a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  </div>
+}

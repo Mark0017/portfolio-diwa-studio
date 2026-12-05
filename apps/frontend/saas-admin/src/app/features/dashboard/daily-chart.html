@@ -1,0 +1,89 @@
+<div class="relative">
+  <div
+    class="chart-frame"
+    tabindex="0"
+    role="group"
+    aria-label="Daily conversations and messages. Use the left and right arrow keys to read each day."
+    (keydown)="onKey($event)"
+    (focus)="active() === null && active.set(points().length - 1)"
+    (blur)="active.set(null)"
+  >
+    <svg
+      [attr.width]="width()"
+      [attr.height]="height"
+      [attr.viewBox]="'0 0 ' + width() + ' ' + height"
+      aria-hidden="true"
+      (pointermove)="onPointer($event)"
+      (pointerleave)="active.set(null)"
+    >
+      @for (panel of panels(); track panel.key) {
+        <g>
+          <line [attr.x1]="left - 12" [attr.x2]="left + 4" [attr.y1]="panel.top - 14" [attr.y2]="panel.top - 14" [attr.stroke]="panel.color" stroke-width="2.5" stroke-linecap="round" />
+          <text [attr.x]="left + 12" [attr.y]="panel.top - 10" class="panel-label">{{ panel.label }}</text>
+          <text [attr.x]="width() - 4" [attr.y]="panel.top - 10" text-anchor="end" class="panel-total">{{ panel.total }} in {{ points().length }} days</text>
+          @for (tick of panel.ticks; track $index) {
+            <line [attr.x1]="left" [attr.x2]="width() - 40" [attr.y1]="tick.y" [attr.y2]="tick.y" [class]="$first ? 'axis-base' : 'grid'" />
+            <text [attr.x]="left - 8" [attr.y]="tick.y + 4" text-anchor="end" class="tick">{{ tick.label }}</text>
+          }
+          <path [attr.d]="panel.area" [attr.fill]="panel.color" fill-opacity="0.1" />
+          <path [attr.d]="panel.line" fill="none" [attr.stroke]="panel.color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+          @if (panel.last; as last) {
+            <circle [attr.cx]="last.x" [attr.cy]="last.y" r="4" [attr.fill]="panel.color" stroke="#fff" stroke-width="2" />
+            <text [attr.x]="last.x + 8" [attr.y]="last.y + 4" class="end-label">{{ last.label }}</text>
+          }
+        </g>
+      }
+
+      @for (tick of xLabels(); track tick.i) {
+        <text [attr.x]="tick.x" [attr.y]="height - 6" text-anchor="middle" class="tick">{{ tick.label }}</text>
+      }
+
+      @if (cursor(); as c) {
+        <line [attr.x1]="c.x" [attr.x2]="c.x" [attr.y1]="16" [attr.y2]="height - 24" class="crosshair" />
+        @for (row of c.rows; track row.label) {
+          <circle [attr.cx]="c.x" [attr.cy]="row.y" r="4.5" [attr.fill]="row.color" stroke="#fff" stroke-width="2" />
+        }
+      }
+    </svg>
+
+    @if (cursor(); as c) {
+      <div class="chart-tooltip" [style.left.px]="c.tooltipLeft" aria-hidden="true">
+        <p class="text-xs font-medium text-ink-3">{{ c.date }}</p>
+        @for (row of c.rows; track row.label) {
+          <p class="mt-1 flex items-center gap-2 text-sm">
+            <span class="h-0.5 w-3 rounded" [style.background]="row.color"></span>
+            <strong class="num font-semibold text-ink">{{ row.value }}</strong>
+            <span class="text-ink-2">{{ row.label }}</span>
+          </p>
+        }
+      </div>
+    }
+  </div>
+  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+  <div class="mt-2 flex justify-end">
+    <button type="button" class="btn btn-xs btn-ghost text-ink-2" [attr.aria-expanded]="showTable()" (click)="showTable.set(!showTable())">
+      <i class="bi" [class]="showTable() ? 'bi-graph-up' : 'bi-table'" aria-hidden="true"></i>
+      {{ showTable() ? 'Hide table' : 'Show as table' }}
+    </button>
+  </div>
+  @if (showTable()) {
+    <div class="mt-2 max-h-72 overflow-auto rounded-xl border border-line">
+      <table class="data-table">
+        <caption class="sr-only">Daily conversations and messages</caption>
+        <thead>
+          <tr><th scope="col">Day</th><th scope="col" class="text-right">Conversations</th><th scope="col" class="text-right">Messages</th></tr>
+        </thead>
+        <tbody>
+          @for (p of points(); track p.date) {
+            <tr>
+              <th scope="row" class="font-medium">{{ formatDate(p.date) }}</th>
+              <td class="num text-right">{{ p.conversations }}</td>
+              <td class="num text-right">{{ p.messages }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

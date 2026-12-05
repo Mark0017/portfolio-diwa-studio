@@ -1,0 +1,142 @@
+<div class="frame">
+  <div class="console" role="region" aria-labelledby="assistant-title" (pointerenter)="warmUp()" (focusin)="warmUp()">
+    @if (chat.phase() === 'offline') {
+      <div class="offline">
+        <span class="offline-icon" aria-hidden="true"><i class="bi bi-moon-stars"></i></span>
+        <h2 id="assistant-title" class="offline-title">My AI assistant is offline right now</h2>
+        <p class="offline-text">You can still explore my work or reach me directly.</p>
+        <div class="offline-links">
+          <a class="pf-button pf-button--sm on-dark" href="#projects">View projects</a>
+          <a class="pf-button pf-button--sm on-dark" [href]="emailHref">Email me</a>
+          <a class="pf-button pf-button--sm on-dark" href="#contact">Contact form</a>
+        </div>
+      </div>
+    } @else {
+      <header class="head">
+        @if (agent(); as a) {
+          <span class="bot-avatar" [style.--a]="colors().a" [style.--b]="colors().b" aria-hidden="true">
+            @if (a.avatarUrl) {
+              <img [src]="a.avatarUrl" alt="" width="44" height="44" />
+            } @else {
+              {{ initials() }}
+            }
+          </span>
+          <div class="who">
+            <h2 id="assistant-title" class="name">{{ a.displayName }}</h2>
+            <p class="state">
+              @if (chat.busy()) {
+                <span class="fx-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                Replying
+              } @else {
+                <span class="pf-dot pf-dot--lime" aria-hidden="true"></span>
+                Online now
+              }
+            </p>
+          </div>
+          @if (a.voiceEnabled) {
+            <button type="button" class="talk" (click)="talk()" [disabled]="voiceBusy()">
+              <i class="bi bi-mic-fill" aria-hidden="true"></i>
+              {{ voiceBusy() ? 'Opening' : 'Talk' }}
+            </button>
+          }
+        } @else {
+          <span class="bot-avatar pending" aria-hidden="true"></span>
+          <div class="who">
+            <h2 id="assistant-title" class="name">My AI assistant</h2>
+            <p class="state">Connecting</p>
+          </div>
+        }
+      </header>
+
+      <div class="log" #log>
+        <ol class="msgs" aria-label="Conversation">
+          <li class="msg bot">
+            @if (agent()) {
+              <p>{{ chat.greeting() }}</p>
+            } @else {
+              <span class="line pf-skeleton"></span>
+              <span class="line short pf-skeleton"></span>
+            }
+          </li>
+          @for (m of view(); track m.id) {
+            <li class="msg" [class.user]="m.role === 'user'" [class.bot]="m.role === 'assistant'">
+              <span class="sr-only">{{ m.role === 'user' ? 'You said:' : agentName() + ' said:' }}</span>
+              @if (m.role === 'user') {
+                <p class="user-text">{{ m.text }}</p>
+              } @else if (m.text) {
+                <div class="pf-rich" [class.is-streaming]="m.state === 'streaming'" [innerHTML]="m.html"></div>
+                @if (m.state === 'stopped') {
+                  <p class="meta">Reply stopped</p>
+                }
+              } @else if (m.state === 'streaming') {
+                <span class="typing"><span class="fx-shimmer">Thinking</span><i></i><i></i><i></i></span>
+              } @else {
+                <p class="meta">No reply received</p>
+              }
+            </li>
+          }
+        </ol>
+      </div>
+      <p class="sr-only" aria-live="polite" aria-atomic="true">{{ chat.announcement() }}</p>
+
+      @if (chat.notice(); as n) {
+        <div class="notice" role="alert">
+          <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+          <p>{{ n.message }}</p>
+          @if (n.kind === 'limit') {
+            <button type="button" class="notice-action" (click)="restart()">Start a new conversation</button>
+          } @else {
+            <button type="button" class="notice-action" (click)="chat.retry()" [disabled]="chat.busy()">Retry</button>
+          }
+        </div>
+      }
+      @if (voiceError(); as v) {
+        <div class="notice" role="alert">
+          <i class="bi bi-mic-mute" aria-hidden="true"></i>
+          <p>{{ v }}</p>
+        </div>
+      }
+
+      @if (!chat.hasConversation()) {
+        <div class="prompts" role="group" aria-label="Suggested questions">
+          @for (p of prompts; track p) {
+            <button type="button" class="prompt" (click)="ask(p)" [disabled]="!ready()">{{ p }}</button>
+          }
+        </div>
+      }
+
+      <form class="composer" (submit)="submit($event)">
+        <label for="assistant-input" class="sr-only">Message {{ agentName() }}</label>
+        <textarea
+          id="assistant-input"
+          #input
+          rows="1"
+          autocomplete="off"
+          [value]="draft()"
+          [attr.maxlength]="chat.maxChars()"
+          [placeholder]="ready() ? 'Type your question' : 'Connecting to the assistant'"
+          (input)="onInput($event)"
+          (keydown)="onKeydown($event)"
+        ></textarea>
+        @if (chat.busy()) {
+          <button type="button" class="send stop" (click)="chat.stop()">
+            <i class="bi bi-stop-fill" aria-hidden="true"></i>
+            <span class="sr-only">Stop the reply</span>
+          </button>
+        } @else {
+          <button type="submit" class="send" [disabled]="!canSend()">
+            <i class="bi bi-arrow-up" aria-hidden="true"></i>
+            <span class="sr-only">Send message</span>
+          </button>
+        }
+      </form>
+
+      <footer class="foot">
+        <span>Powered by DIWA AI Agents</span>
+        @if (chat.hasConversation()) {
+          <button type="button" class="reset" (click)="restart()">New conversation</button>
+        }
+      </footer>
+    }
+  </div>
+</div>

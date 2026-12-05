@@ -1,0 +1,135 @@
+<section id="ai-solutions" class="pf-section solutions" aria-labelledby="ai-title">
+  <div class="pf-shell">
+    <header class="head" appReveal>
+      <h2 id="ai-title" class="pf-heading">AI Solutions</h2>
+      <p class="pf-lead">
+        AI agents I've built and published with {{ brand }}, the platform behind this site. Open a chat with any of
+        them, or talk to the ones that have a voice.
+      </p>
+    </header>
+
+    @switch (status()) {
+      @case ('ready') {
+        @if (cards().length) {
+          <ul class="cards-grid">
+            @for (card of cards(); track card.agent.id) {
+              <li class="agent" [class.is-featured]="card.agent.featured" [style.--a]="card.colorA" [style.--b]="card.colorB">
+                <article [attr.aria-labelledby]="'agent-' + card.agent.id">
+                  <div class="agent-head">
+                    <span class="agent-avatar" aria-hidden="true">
+                      @if (card.agent.avatarUrl) {
+                        <img [src]="card.agent.avatarUrl" alt="" width="56" height="56" loading="lazy" />
+                      } @else {
+                        {{ card.initials }}
+                      }
+                    </span>
+                    <div class="who">
+                      <h3 [id]="'agent-' + card.agent.id" class="name">{{ card.agent.displayName }}</h3>
+                      @if (card.agent.category) {
+                        <p class="category">{{ card.agent.category }}</p>
+                      }
+                    </div>
+                    @if (card.agent.featured) {
+                      <span class="featured">Featured</span>
+                    }
+                  </div>
+
+                  @if (card.agent.description) {
+                    <p class="desc">{{ card.agent.description }}</p>
+                  }
+                  @if (card.agent.useCase) {
+                    <div class="usecase">
+                      <h4>Use case</h4>
+                      <p>{{ card.agent.useCase }}</p>
+                    </div>
+                  }
+                  @if (card.agent.features.length) {
+                    <ul class="pf-checks features" aria-label="Features">
+                      @for (feature of card.agent.features; track $index) {
+                        <li>{{ feature }}</li>
+                      }
+                    </ul>
+                  }
+                  @if (card.agent.capabilities.length) {
+                    <ul class="caps" aria-label="Capabilities">
+                      @for (cap of card.agent.capabilities; track cap) {
+                        <li class="pf-tag">
+                          <i class="bi" [class.bi-chat-dots]="cap === 'Text chat'" [class.bi-soundwave]="cap !== 'Text chat'" aria-hidden="true"></i>
+                          {{ cap }}
+                        </li>
+                      }
+                    </ul>
+                  }
+
+                  <div class="actions">
+                    <button
+                      type="button"
+                      class="pf-button pf-button--primary pf-button--sm"
+                      [disabled]="opening() !== null"
+                      (click)="open(card.agent, 'chat')"
+                    >
+                      <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                      {{ opening() === card.agent.id + ':chat' ? 'Opening' : card.agent.ctaLabel || 'Chat' }}
+                      <span class="sr-only">with {{ card.agent.displayName }}</span>
+                    </button>
+                    @if (card.agent.voiceEnabled) {
+                      <button
+                        type="button"
+                        class="pf-button pf-button--ghost pf-button--sm"
+                        [disabled]="opening() !== null"
+                        (click)="open(card.agent, 'voice')"
+                      >
+                        <i class="bi bi-mic" aria-hidden="true"></i>
+                        {{ opening() === card.agent.id + ':voice' ? 'Opening' : 'Talk' }}
+                        <span class="sr-only">to {{ card.agent.displayName }}</span>
+                      </button>
+                    }
+                  </div>
+                  @if (errors()[card.agent.id]; as message) {
+                    <p class="error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{{ message }}</p>
+                  }
+                </article>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="state pf-panel" appReveal>
+            <span class="state-icon fx-float" aria-hidden="true"><i class="bi bi-stars"></i></span>
+            <h3 class="state-title">No agents published yet</h3>
+            <p>Agents I publish from my admin panel appear here.</p>
+          </div>
+        }
+      }
+      @case ('error') {
+        <div class="state pf-panel" role="status">
+          <span class="state-icon warn" aria-hidden="true"><i class="bi bi-cloud-slash"></i></span>
+          <h3 class="state-title">AI agents can't be loaded right now</h3>
+          <p>The agent service isn't responding. Everything else on this page works as usual.</p>
+          <button type="button" class="pf-button pf-button--ghost pf-button--sm" (click)="retry()">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Try again
+          </button>
+        </div>
+      }
+      @default {
+        <ul class="cards-grid" aria-busy="true">
+          <li class="sr-only" role="status">Loading AI agents</li>
+          @for (s of skeletons; track s) {
+            <li class="agent ghost" aria-hidden="true">
+              <div class="agent-head">
+                <span class="agent-avatar pf-skeleton"></span>
+                <div class="who">
+                  <span class="bar pf-skeleton w60"></span>
+                  <span class="bar pf-skeleton w40"></span>
+                </div>
+              </div>
+              <span class="bar pf-skeleton"></span>
+              <span class="bar pf-skeleton"></span>
+              <span class="bar pf-skeleton w80"></span>
+              <span class="bar pf-skeleton bar-button"></span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </div>
+</section>
