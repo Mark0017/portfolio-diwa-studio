@@ -1,4 +1,14 @@
+import type { ChatMessage } from '../models/interface/chat.interface';
 import type { TranscriptEntry } from '../models/interface/voice.interface';
+
+/**
+ * The live voice turns, plus what the visitor is saying right now as a provisional bubble.
+ * The caption gives way to Gemini's transcript once the visitor stops talking.
+ */
+export function withCaption(turns: ChatMessage[], caption: string): ChatMessage[] {
+  if (!caption) return turns;
+  return [...turns, { id: 'live-caption', role: 'user', text: caption, status: 'streaming', createdAt: 0, voice: true, preview: true }];
+}
 
 /** What the button at the end of the message box does. */
 export type ComposerAction = 'stop' | 'send' | 'mic';

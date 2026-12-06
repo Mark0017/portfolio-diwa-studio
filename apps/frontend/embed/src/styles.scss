@@ -235,6 +235,24 @@
     animation: diwa-caret 0.9s steps(2, start) infinite;
   }
 
+  // The visitor's live caption while they talk: lighter, with a caret, until the accurate
+  // transcript replaces it.
+  .diwa-bubble--user.is-live {
+    opacity: 0.8;
+
+    &::after {
+      content: '';
+      display: inline-block;
+      width: 2px;
+      height: 1.05em;
+      margin-left: 3px;
+      vertical-align: -0.15em;
+      border-radius: 1px;
+      background: currentColor;
+      animation: diwa-caret 0.9s steps(2, start) infinite;
+    }
+  }
+
   // --- Composer ---
   .diwa-composer {
     display: flex;

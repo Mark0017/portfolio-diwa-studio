@@ -11,6 +11,7 @@ import type {
   VoiceStartAuth,
   VoiceState,
 } from '../../shared/models/interface/voice.interface';
+import { LiveCaptions, speechRecognition } from './live-captions';
 import { MIC_CONSTRAINTS, MicCapture, type MicFrame } from './audio/mic-capture';
 import { PcmPlayer } from './audio/pcm-player';
 import { playCue } from './audio/sound-cues';
@@ -74,10 +75,13 @@ export class VoiceClient implements OnDestroy {
   private readonly secondsLeftSig = signal<number | null>(null);
   private readonly announcementSig = signal('');
   private readonly conversationIdSig = signal<string | null>(null);
+  private readonly captionSig = signal('');
 
   readonly phase = this.phaseSig.asReadonly();
   readonly muted = this.mutedSig.asReadonly();
   readonly transcript = this.transcriptSig.asReadonly();
+  /** What the visitor is saying right now (browser caption), until Gemini transcribes the turn. */
+  readonly caption = this.captionSig.asReadonly();
   /** Server conversation of the latest voice session (the chat thread continues it). */
   readonly conversationId = this.conversationIdSig.asReadonly();
   readonly issue = this.issueSig.asReadonly();
@@ -110,6 +114,7 @@ export class VoiceClient implements OnDestroy {
   private ws?: WebSocket;
   private mic?: MicCapture;
   private player?: PcmPlayer;
+  private captions?: LiveCaptions;
   /** Incremented whenever a session ends; callbacks from older sessions are ignored. */
   private run = 0;
   private streaming = false;
@@ -180,6 +185,7 @@ export class VoiceClient implements OnDestroy {
     if (this.phaseSig() !== 'connected') return;
     this.mutedSig.set(muted);
     this.mic?.setMuted(muted);
+    this.syncCaptions();
     if (muted) {
       this.sendJson({ type: 'end-audio' });
       this.userSpeakingSig.set(false);
@@ -305,6 +311,7 @@ export class VoiceClient implements OnDestroy {
         this.onInterrupted();
         break;
       case 'turn-complete':
+        this.captions?.reset();
         this.finishTurn(false);
         this.awaitingReplySig.set(false);
         this.toolSig.set(false);
@@ -336,6 +343,7 @@ export class VoiceClient implements OnDestroy {
     this.stopConnectingCue = undefined;
     if (this.player) void playCue(this.player, 'connected');
     this.pingTimer = setInterval(() => this.sendJson({ type: 'ping' }), PING_INTERVAL_MS);
+    this.startCaptions(message.showTranscript !== false);
     if (options.expectGreeting) this.expectReply();
     this.announce('Connected. Listening.');
   }
@@ -374,16 +382,21 @@ export class VoiceClient implements OnDestroy {
   private onPlayback(playing: boolean): void {
     if (playing) {
       this.clearTimer('release');
-      this.playingSig.set(true);
+      this.setPlaying(true);
     } else {
-      this.setTimer('release', PLAYBACK_RELEASE_MS, () => this.playingSig.set(false));
+      this.setTimer('release', PLAYBACK_RELEASE_MS, () => this.setPlaying(false));
     }
+  }
+
+  private setPlaying(playing: boolean): void {
+    this.playingSig.set(playing);
+    this.syncCaptions();
   }
 
   private onInterrupted(): void {
     this.player?.interrupt();
     this.clearTimer('release');
-    this.playingSig.set(false);
+    this.setPlaying(false);
     this.awaitingReplySig.set(false);
     this.clearTimer('reply');
     this.finishTurn(true);
@@ -433,10 +446,31 @@ export class VoiceClient implements OnDestroy {
     this.setTimer('reply', REPLY_TIMEOUT_MS, () => this.awaitingReplySig.set(false));
   }
 
+  // ---------------------------------------------------------------- live captions
+
+  /**
+   * Shows the visitor's words while they talk (desktop browsers with speech recognition, and
+   * only when transcripts are shown). Without it, their words appear once Gemini sends them.
+   */
+  private startCaptions(showText: boolean): void {
+    const Recognition = showText ? speechRecognition() : null;
+    if (!Recognition) return;
+    this.captions = new LiveCaptions(Recognition, navigator.language || 'en-US', (text) => this.captionSig.set(text));
+    this.captions.start();
+    this.syncCaptions();
+  }
+
+  /** Captions pause while the agent speaks (its voice would be captioned) or the mic is muted. */
+  private syncCaptions(): void {
+    this.captions?.setPaused(this.mutedSig() || this.playingSig());
+  }
+
   // ---------------------------------------------------------------- transcript
 
   private appendTranscript(role: TranscriptRole, text: string): void {
     if (!text) return;
+    // Gemini's transcript of the visitor's turn is the accurate one: it replaces the caption.
+    if (role === 'user') this.captions?.reset();
     if (role === 'user' && this.turnAssistantId === null && !this.userSpeakingSig() && !this.playingSig()) {
       this.expectReply();
     }
@@ -559,6 +593,9 @@ export class VoiceClient implements OnDestroy {
         }
       }
     }
+    this.captions?.stop();
+    this.captions = undefined;
+    this.captionSig.set('');
     this.mic?.close();
     this.mic = undefined;
     this.player?.close();

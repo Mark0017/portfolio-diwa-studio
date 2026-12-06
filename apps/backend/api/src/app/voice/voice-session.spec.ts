@@ -25,10 +25,23 @@ describe('nativeEmotionAware', () => {
 type History = Array<{ role: 'USER' | 'ASSISTANT'; content: string }>;
 
 /** Starts a session against fake Gemini / storage and reports what it did. */
-async function startSession(opts: { conversationId?: string; history?: History; speakGreeting?: boolean } = {}) {
+async function startSession(
+  opts: {
+    conversationId?: string;
+    history?: History;
+    speakGreeting?: boolean;
+    greetingText?: string | null;
+    languageCode?: string | null;
+  } = {},
+) {
   const history = opts.history ?? [];
   const live = { sendClientContent: vi.fn(), sendRealtimeInput: vi.fn(), close: vi.fn() };
-  const connectLive = vi.fn(async (_model: string, _config: { systemInstruction?: unknown }) => live);
+  const connectLive = vi.fn(
+    async (
+      _model: string,
+      _config: { systemInstruction?: unknown; inputAudioTranscription?: { customVocabulary?: string[]; languageCodes?: string[] } },
+    ) => live,
+  );
   const startOrResume = vi.fn(async (_params: { conversationId?: string }) => ({ id: opts.conversationId ?? 'new-conv', messageCount: history.length }));
   const deps = {
     gemini: { resolveLiveModel: () => DEFAULT_LIVE_MODELS[0], connectLive },
@@ -38,7 +51,17 @@ async function startSession(opts: { conversationId?: string; history?: History; 
   } as unknown as VoiceSessionDeps;
   const ws = { OPEN: 1, readyState: 1, send: vi.fn(), close: vi.fn() };
   const agent = makeAgent({
-    config: { voice: sanitizeVoice({ enabled: true, speakGreeting: opts.speakGreeting ?? true, greetingText: 'Hello there!' }, testRegistry) },
+    config: {
+      voice: sanitizeVoice(
+        {
+          enabled: true,
+          speakGreeting: opts.speakGreeting ?? true,
+          greetingText: opts.greetingText === undefined ? 'Hello there!' : opts.greetingText,
+          languageCode: opts.languageCode ?? null,
+        },
+        testRegistry,
+      ),
+    },
   });
   const session = new VoiceSession(
     ws as never,
@@ -48,8 +71,11 @@ async function startSession(opts: { conversationId?: string; history?: History; 
   );
   await session.start();
   await session.close();
-  const instruction = String(connectLive.mock.calls[0][1].systemInstruction ?? '');
-  return { startOrResume, instruction, live };
+  const liveConfig = connectLive.mock.calls[0][1];
+  const instruction = String(liveConfig.systemInstruction ?? '');
+  /** What the agent was told to say first, if anything. */
+  const opening = live.sendClientContent.mock.calls.map((call) => String(call[0]?.turns?.[0]?.parts?.[0]?.text ?? ''));
+  return { startOrResume, instruction, live, liveConfig, opening };
 }
 
 describe('VoiceSession in a conversation that started as text', () => {
@@ -69,14 +95,47 @@ describe('VoiceSession in a conversation that started as text', () => {
     expect(instruction).toContain('You: Starter and Pro.');
   });
 
-  it('does not greet again when the conversation is already underway', async () => {
-    const { live } = await startSession({ conversationId: 'c-123', history: chat });
-    expect(live.sendClientContent).not.toHaveBeenCalled();
+  it('speaks first without greeting again when the conversation is already underway', async () => {
+    const { opening } = await startSession({ conversationId: 'c-123', history: chat });
+    expect(opening).toHaveLength(1);
+    expect(opening[0]).toContain('listening');
+    expect(opening[0]).toContain('Do not greet them again');
   });
 
-  it('still greets, with no earlier turns, in a brand-new conversation', async () => {
-    const { live, instruction } = await startSession();
-    expect(live.sendClientContent).toHaveBeenCalledTimes(1);
+  it("greets with the owner's greeting, with no earlier turns, in a brand-new conversation", async () => {
+    const { opening, instruction } = await startSession();
+    expect(opening).toHaveLength(1);
+    expect(opening[0]).toContain('Hello there!');
     expect(instruction).not.toContain('Visitor:');
+  });
+});
+
+describe('VoiceSession opening line', () => {
+  it('introduces itself when the owner has not written a greeting', async () => {
+    const { opening } = await startSession({ greetingText: null });
+    expect(opening).toHaveLength(1);
+    expect(opening[0]).toContain('say who you are');
+  });
+
+  it('waits for the visitor when speaking first is turned off', async () => {
+    const { live } = await startSession({ speakGreeting: false });
+    expect(live.sendClientContent).not.toHaveBeenCalled();
+  });
+});
+
+describe('VoiceSession transcription hints', () => {
+  it("helps the speech recognizer with the agent's name", async () => {
+    const { liveConfig } = await startSession();
+    expect(liveConfig.inputAudioTranscription?.customVocabulary).toContain('Test Agent');
+  });
+
+  it("tells the recognizer the agent's language when the owner set one", async () => {
+    const { liveConfig } = await startSession({ languageCode: 'fil-PH' });
+    expect(liveConfig.inputAudioTranscription?.languageCodes).toEqual(['fil-PH']);
+  });
+
+  it('leaves the language to automatic detection otherwise', async () => {
+    const { liveConfig } = await startSession();
+    expect(liveConfig.inputAudioTranscription?.languageCodes).toBeUndefined();
   });
 });
