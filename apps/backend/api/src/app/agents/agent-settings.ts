@@ -20,6 +20,8 @@ export interface VoiceSettings {
   showTranscript: boolean;
   /** Extra guidance for spoken replies (pace, length, pronunciation). */
   voiceInstructions: string | null;
+  /** Adapt to the caller's mood: native affective dialog where the model supports it, prompt guidance always. */
+  emotionAware: boolean;
 }
 
 /** Per-agent look and feel for the widget, orb and portfolio cards. */
@@ -39,6 +41,8 @@ export interface AppearanceSettings {
   showBranding: boolean;
   brandingText: string | null;
   orbStyle: 'aurora' | 'pulse' | 'minimal';
+  /** Up to three questions offered as chips before the conversation starts. */
+  suggestedQuestions: string[];
 }
 
 export interface DeploymentSettings {
@@ -80,6 +84,7 @@ export function sanitizeVoice(input: unknown, registry: ModelRegistry): VoiceSet
     maxSessionMinutes: clamp(v['maxSessionMinutes'], 1, 15, 5),
     showTranscript: bool(v['showTranscript'], true),
     voiceInstructions: text(v['voiceInstructions'], 2000),
+    emotionAware: bool(v['emotionAware'], false),
   };
 }
 
@@ -101,6 +106,10 @@ export function sanitizeAppearance(input: unknown): AppearanceSettings {
     showBranding: bool(a['showBranding'], true),
     brandingText: text(a['brandingText'], 60),
     orbStyle: pick(a['orbStyle'], ['aurora', 'pulse', 'minimal'] as const, 'aurora'),
+    suggestedQuestions: (Array.isArray(a['suggestedQuestions']) ? a['suggestedQuestions'] : [])
+      .map((q) => text(q, 80))
+      .filter((q): q is string => q !== null)
+      .slice(0, 3),
   };
 }
 

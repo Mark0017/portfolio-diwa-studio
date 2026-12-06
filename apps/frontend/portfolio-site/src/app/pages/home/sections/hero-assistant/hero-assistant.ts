@@ -118,7 +118,8 @@ export class HeroAssistant {
     this.voiceError.set(null);
     this.voiceBusy.set(true);
     try {
-      await this.loader.openVoice(agent.id);
+      // The widget opens with the mic one tap away (the browser needs that tap to allow audio).
+      await this.loader.open(agent.id);
     } catch (error) {
       this.voiceError.set((error as Error).message);
     } finally {

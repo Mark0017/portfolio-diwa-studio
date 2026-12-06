@@ -11,17 +11,19 @@
   (click)="activate.emit()"
   (animationend)="nudging.set(false)"
 >
-  <span class="diwa-fab__face">
-    @if (avatarUrl() && avatarOk()) {
-      <img [src]="avatarUrl()" alt="" width="40" height="40" (error)="avatarOk.set(false)" />
-    } @else {
-      <app-icon name="chat" [size]="24" />
+  @if (label()) {
+    <span class="diwa-fab__label"><span class="diwa-fab__dot" aria-hidden="true"></span>{{ label() }}</span>
+  }
+  <span class="diwa-fab__orb">
+    <span class="diwa-fab__face">
+      @if (avatarUrl() && avatarOk()) {
+        <img [src]="avatarUrl()" alt="" width="52" height="52" (error)="avatarOk.set(false)" />
+      } @else {
+        <app-icon [name]="voice() ? 'mic' : 'chat'" [size]="24" />
+      }
+    </span>
+    @if (unread()) {
+      <span class="diwa-fab__badge"></span>
     }
   </span>
-  @if (label()) {
-    <span class="diwa-fab__label">{{ label() }}</span>
-  }
-  @if (unread()) {
-    <span class="diwa-fab__badge"></span>
-  }
 </button>

@@ -11,9 +11,11 @@ import {
 import type { WebSocket } from 'ws';
 import type { DeploymentSource } from '../../generated/prisma/client';
 import type { RuntimeAgent } from '../agents/agent-loader.service';
+import type { VoiceSettings } from '../agents/agent-settings';
 import type { UsageService } from '../analytics/usage.service';
 import type { ConversationsService } from '../conversations/conversations.service';
 import type { GeminiService } from '../gemini/gemini.service';
+import type { ModelInfo } from '../gemini/model-registry';
 import type { RetrievalService } from '../knowledge/retrieval.service';
 import { buildSystemInstruction } from '../runtime/prompt-builder';
 
@@ -31,11 +33,43 @@ export interface VoiceSessionParams {
   origin?: string;
   userAgent?: string;
   maxSeconds: number;
+  /** Continue this conversation (e.g. the chat widget's text thread) when it is the visitor's. */
+  conversationId?: string;
 }
 
 const INPUT_RATE = 16_000;
 const OUTPUT_RATE = 24_000;
 const MAX_TEXT = 2000;
+/** Earlier turns handed to the voice model: each clipped, and the whole block capped. */
+const PRIOR_TURN_CHARS = 600;
+const PRIOR_TOTAL_CHARS = 6000;
+
+/** The conversation so far, as plain text for the voice model's instructions (newest kept). */
+function priorConversation(history: Array<{ role: string; content: string }>): string {
+  const lines: string[] = [];
+  let total = 0;
+  for (const m of [...history].reverse()) {
+    const text = m.content.replace(/\s+/g, ' ').trim().slice(0, PRIOR_TURN_CHARS);
+    if (!text) continue;
+    const line = `${m.role === 'USER' ? 'Visitor' : 'You'}: ${text}`;
+    if (total + line.length > PRIOR_TOTAL_CHARS) break;
+    lines.unshift(line);
+    total += line.length;
+  }
+  if (!lines.length) return '';
+  return [
+    'Conversation so far (typed or spoken earlier in this same conversation). Continue from here; do not greet the visitor again:',
+    ...lines,
+  ].join('\n');
+}
+
+/**
+ * Whether to send Gemini's native emotion-aware setting. Google removed it from newer Live
+ * models and says to omit it there; on those, the prompt asks the agent to adapt instead.
+ */
+export function nativeEmotionAware(voice: VoiceSettings, model: ModelInfo): boolean {
+  return voice.emotionAware && model.supportsAffectiveDialog === true;
+}
 
 /**
  * One visitor voice conversation: browser ⇄ (this server) ⇄ Gemini Live API.
@@ -75,8 +109,14 @@ export class VoiceSession {
       sessionId: this.params.sessionId,
       origin: this.params.origin,
       userAgent: this.params.userAgent,
+      conversationId: this.params.conversationId,
     });
     this.conversationId = conversation.id;
+    // Voice picks up where the text chat left off (and the text chat later sees these turns).
+    const history = conversation.messageCount > 0
+      ? await this.deps.conversations.history(conversation.id, agent.config.historyLimit).catch(() => [])
+      : [];
+    const prior = priorConversation(history);
 
     const hasKnowledge = await this.deps.retrieval.hasKnowledge(agent.id).catch(() => false);
     const liveModel = this.deps.gemini.resolveLiveModel(voice.liveModel);
@@ -90,11 +130,14 @@ export class VoiceSession {
 
     const config: LiveConnectConfig = {
       responseModalities: [Modality.AUDIO],
-      systemInstruction: buildSystemInstruction(agent, { channel: 'voice', knowledgeTool: hasKnowledge }),
+      systemInstruction: [buildSystemInstruction(agent, { channel: 'voice', knowledgeTool: hasKnowledge }), prior]
+        .filter(Boolean)
+        .join('\n\n'),
       speechConfig: {
         voiceConfig: { prebuiltVoiceConfig: { voiceName: voice.voiceName } },
         ...(voice.languageCode && liveModel.supportsLanguageCode ? { languageCode: voice.languageCode } : {}),
       },
+      ...(nativeEmotionAware(voice, liveModel) ? { enableAffectiveDialog: true } : {}),
       inputAudioTranscription: {},
       outputAudioTranscription: {},
       realtimeInputConfig: {
@@ -159,7 +202,7 @@ export class VoiceSession {
     });
 
     const greeting = voice.greetingText || agent.config.greetingMessage;
-    if (voice.speakGreeting && greeting) {
+    if (voice.speakGreeting && greeting && !prior) {
       this.live.sendClientContent({
         turns: [
           {

@@ -27,7 +27,7 @@
       class="diwa-icon-btn"
       aria-label="Start a new conversation"
       title="New conversation"
-      [disabled]="!chat.canReset()"
+      [disabled]="!chat.canReset() || voiceActive()"
       (click)="newConversation()"
     >
       <app-icon name="restart" [size]="15" />
@@ -60,12 +60,41 @@
         tabindex="0"
         (scroll)="onScroll()"
       >
-        <div class="diwa-thread">
+        @if (showWelcome()) {
+          <div class="diwa-welcome" [attr.data-voice]="voiceActive() ? voiceState() : null">
+            <div class="diwa-welcome__orb" aria-hidden="true">
+              <span class="diwa-welcome__ring"></span>
+              <span class="diwa-welcome__ring is-outer"></span>
+              @if (agent().avatarUrl && avatarOk()) {
+                <img class="diwa-welcome__face" [src]="agent().avatarUrl" alt="" width="112" height="112" (error)="avatarOk.set(false)" />
+              } @else {
+                <span class="diwa-welcome__face is-initials">{{ initials() }}</span>
+              }
+            </div>
+            <h3 class="diwa-welcome__title">Hi, I'm {{ name() }}</h3>
+            <p class="diwa-welcome__hint">{{ welcomeHint() }}</p>
+            @if (suggestions().length && !voiceActive()) {
+              <ul class="diwa-chips" aria-label="Suggested questions">
+                @for (question of suggestions(); track question) {
+                  <li>
+                    <button type="button" class="diwa-chip" [disabled]="chat.sending() || chat.limitReached()" (click)="onSend(question)">
+                      {{ question }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+        <div class="diwa-thread" [hidden]="showWelcome()">
           @if (greeting(); as hello) {
             <app-transcript-message [message]="hello" [agentName]="name()" [actions]="false" />
           }
           @for (message of chat.messages(); track message.id) {
             <app-transcript-message [message]="message" [agentName]="name()" (retry)="chat.retry($event)" />
+          }
+          @for (turn of liveTurns(); track turn.id) {
+            <app-transcript-message [message]="turn" [agentName]="name()" [actions]="false" />
           }
           @if (chat.limitReached()) {
             <div class="diwa-notice">
@@ -88,17 +117,59 @@
       }
     </div>
 
+    @if (voiceActive()) {
+      <div class="diwa-voicebar" [attr.data-state]="voiceState()">
+        <span class="diwa-voicebar__bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="diwa-voicebar__label">{{ voiceStatus() }}</span>
+        <button
+          type="button"
+          class="diwa-icon-btn"
+          [attr.aria-pressed]="voice.muted()"
+          [attr.aria-label]="voice.muted() ? 'Unmute microphone' : 'Mute microphone'"
+          [title]="voice.muted() ? 'Unmute' : 'Mute'"
+          [disabled]="voice.phase() !== 'connected'"
+          (click)="voice.toggleMute()"
+        >
+          <app-icon [name]="voice.muted() ? 'mic-off' : 'mic'" [size]="15" />
+        </button>
+        <button type="button" class="diwa-voicebar__end" (click)="endVoice()">
+          {{ voice.phase() === 'connecting' ? 'Cancel' : 'End' }}
+        </button>
+      </div>
+    }
+    @if (voice.issue(); as issue) {
+      <div class="diwa-voice-issue" role="alert">
+        <app-icon name="alert" [size]="15" class="mt-0.5" />
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">{{ issue.title }}</p>
+          <p class="diwa-notice__text">{{ issue.detail }}</p>
+        </div>
+        <button type="button" class="diwa-icon-btn" aria-label="Dismiss" title="Dismiss" (click)="voice.clearIssue()">
+          <app-icon name="close" [size]="13" />
+        </button>
+      </div>
+    }
+
     <app-composer
       class="diwa-panel__composer"
       [value]="chat.draft()"
       (valueChange)="chat.draft.set($event)"
       [maxChars]="agent().limits.maxMessageChars"
       [sending]="chat.sending()"
-      [disabled]="chat.limitReached()"
+      [disabled]="chat.limitReached() || voiceActive()"
       [agentName]="name()"
-      [placeholder]="chat.limitReached() ? 'Start a new conversation to continue' : 'Write a message…'"
+      [placeholder]="
+        voiceActive()
+          ? 'Voice conversation on. End it to type.'
+          : chat.limitReached()
+            ? 'Start a new conversation to continue'
+            : 'Type a message…'
+      "
+      [voiceAvailable]="voiceAvailable()"
+      [voiceActive]="voiceActive()"
       (send)="onSend($event)"
       (stop)="chat.stop()"
+      (mic)="startVoice()"
     />
   }
 
@@ -107,4 +178,5 @@
   }
 
   <div class="sr-only" aria-live="polite" aria-atomic="true">{{ chat.announcement() }}</div>
+  <div class="sr-only" aria-live="polite" aria-atomic="true">{{ voice.announcement() }}</div>
 </section>

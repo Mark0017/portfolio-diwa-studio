@@ -11,12 +11,15 @@ export interface ModelInfo {
   /** Temperature is only applied when true. */
   supportsSampling: boolean;
   supportsLanguageCode?: boolean;
+  /** Live models: built-in emotion-aware voice (Gemini affective dialog). */
+  supportsAffectiveDialog?: boolean;
   /** null = unknown (Gemini not configured or the model list failed). */
   available: boolean | null;
 }
 
 export interface VoiceOption {
   name: string;
+  gender: 'Female' | 'Male';
   style: string;
 }
 

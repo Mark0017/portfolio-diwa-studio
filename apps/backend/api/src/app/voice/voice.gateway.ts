@@ -20,8 +20,10 @@ export const VOICE_PATH = '/api/voice';
 
 interface StartMessage {
   type: 'start';
-  /** Public visitor session token (orb or portfolio deployment). */
+  /** Public visitor session token (orb, chat widget or portfolio deployment). */
   token?: string;
+  /** The chat widget's current conversation: voice continues it instead of starting another. */
+  conversationId?: unknown;
   /** Owner playground: Supabase access token + agent id. */
   adminToken?: string;
   agentId?: string;
@@ -175,9 +177,6 @@ export class VoiceGateway implements OnApplicationShutdown {
     }
 
     const claims = await this.tokens.verify(message.token);
-    if (claims.target === 'embed') {
-      throw new HttpException({ message: 'Voice is not available for this deployment.', code: 'VOICE_NOT_ALLOWED' }, 403);
-    }
     const agent = await this.access.assertPublicAccess(claims.agentId, claims.target, claims.origin);
     if (!agent.config.voice.enabled) {
       throw new HttpException({ message: 'Voice is not enabled for this assistant.', code: 'VOICE_DISABLED' }, 403);
@@ -189,6 +188,8 @@ export class VoiceGateway implements OnApplicationShutdown {
       origin: claims.origin,
       userAgent,
       maxSeconds: maxFor(agent.config.voice.maxSessionMinutes),
+      // Only resumed if it belongs to this agent and visitor session (ConversationsService).
+      conversationId: typeof message.conversationId === 'string' ? message.conversationId : undefined,
     };
   }
 

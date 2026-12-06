@@ -31,6 +31,8 @@ export class Fab {
   readonly label = input<string | null>(null);
   readonly side = input<'left' | 'right'>('right');
   readonly unread = input(false);
+  /** The agent can talk: the face shows a mic when there is no avatar. */
+  readonly voice = input(false);
   /** Play the one-time attention nudge. */
   readonly attention = input(false);
 
@@ -41,7 +43,7 @@ export class Fab {
   protected readonly avatarOk = signal(true);
   protected readonly nudging = signal(false);
   protected readonly ariaLabel = computed(
-    () => `Open chat with ${this.name()}${this.unread() ? ' (new reply)' : ''}`,
+    () => `${this.voice() ? 'Talk or chat with' : 'Open chat with'} ${this.name()}${this.unread() ? ' (new reply)' : ''}`,
   );
 
   private lastSize = '';

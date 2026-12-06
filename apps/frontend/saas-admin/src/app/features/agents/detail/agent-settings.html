@@ -1,5 +1,5 @@
 @if (detail.agent(); as agent) {
-  @if (tab === 'model' || tab === 'voice') {
+  @if (needsCatalog) {
     @if (catalogStore.error(); as catalogError) {
       <app-error-state title="Could not load available models" [message]="catalogError" (retry)="catalogStore.ensure()" />
     }
@@ -8,7 +8,7 @@
     }
   }
 
-  @if ((tab !== 'model' && tab !== 'voice') || catalogStore.catalog()) {
+  @if (!needsCatalog || catalogStore.catalog()) {
     <form (submit)="$event.preventDefault(); save()" novalidate>
       <fieldset class="panel min-w-0" [disabled]="detail.busy()">
         <legend class="sr-only">{{ tab }} settings</legend>
@@ -47,6 +47,11 @@
               </div>
             </section>
           }
+          @case ('personality') {
+            @if (catalogStore.catalog(); as catalog) {
+              <app-personality-fields [group]="forms.personality" [catalog]="catalog" [liveModel]="agent.config.voice.liveModel" />
+            }
+          }
           @case ('instructions') {
             <app-instructions-fields [group]="forms.instructions" />
           }
@@ -67,7 +72,7 @@
           }
           @case ('appearance') {
             <app-appearance-fields [group]="forms.appearance" [agentName]="agent.name"
-              [avatarUrl]="agent.avatarUrl" [greeting]="agent.config.greetingMessage" />
+              [avatarUrl]="agent.avatarUrl" [voiceEnabled]="agent.config.voice.enabled" />
           }
           @case ('deployment') {
             <app-deployment-fields [group]="forms.deployment" [voiceEnabled]="agent.config.voice.enabled"
@@ -82,7 +87,7 @@
     </form>
   }
 
-  @if (tab === 'voice') {
+  @if (tab === 'voice' || tab === 'personality') {
     <section class="panel mt-4 flex flex-wrap items-center justify-between gap-3 p-5">
       <div>
         <h2 class="panel-title">Test voice</h2>

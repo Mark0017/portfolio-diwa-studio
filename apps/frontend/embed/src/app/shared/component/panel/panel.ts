@@ -13,8 +13,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { ChatSession } from '../../../services/chat-session/chat-session';
+import { VoiceClient } from '../../../services/voice/voice-client';
+import { WidgetApi } from '../../../services/widget-api/widget-api';
 import type { PublicAgent } from '../../models/interface/agent.interface';
 import type { ChatMessage } from '../../models/interface/chat.interface';
+import type { VoiceState } from '../../models/interface/voice.interface';
 import { Composer } from '../composer/composer';
 import { Icon } from '../icon/icon';
 import { StatusIndicator } from '../status-indicator/status-indicator';
@@ -22,6 +25,13 @@ import { TranscriptMessage } from '../transcript-message/transcript-message';
 
 /** Distance from the bottom (px) within which the thread keeps following new text. */
 const STICKY_THRESHOLD = 48;
+
+const VOICE_STATUS: Partial<Record<VoiceState, string>> = {
+  connecting: 'Connecting…',
+  listening: 'Listening…',
+  processing: 'Thinking…',
+  speaking: 'Speaking…',
+};
 
 @Component({
   selector: 'app-panel',
@@ -36,6 +46,8 @@ const STICKY_THRESHOLD = 48;
 })
 export class Panel {
   protected readonly chat = inject(ChatSession);
+  protected readonly voice = inject(VoiceClient);
+  private readonly api = inject(WidgetApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly agent = input.required<PublicAgent>();
@@ -59,7 +71,35 @@ export class Panel {
     const words = this.name().trim().split(/\s+/).filter(Boolean);
     return ((words[0]?.[0] ?? 'A') + (words.length > 1 ? (words.at(-1)?.[0] ?? '') : '')).toUpperCase();
   });
+  protected readonly voiceAvailable = computed(() => this.agent().voice.enabled);
+  protected readonly voiceActive = computed(() => {
+    const phase = this.voice.phase();
+    return phase === 'connecting' || phase === 'connected';
+  });
+  protected readonly voiceState = this.voice.state;
+  protected readonly voiceStatus = computed(() => {
+    if (this.voice.muted()) return 'Microphone muted';
+    const left = this.voice.secondsLeft();
+    const status = VOICE_STATUS[this.voice.state()] ?? 'Voice on';
+    return left !== null && left <= 60 ? `${status} ${left}s left` : status;
+  });
+  /** Show spoken words in the thread unless the agent turned transcripts off. */
+  private readonly showVoiceText = computed(() => this.voice.showTranscript() ?? this.agent().voice.showTranscript);
+  /** Spoken turns still in progress, shown after the thread until they are committed. */
+  protected readonly liveTurns = computed<ChatMessage[]>(() => {
+    if (!this.showVoiceText()) return [];
+    return this.voice
+      .transcript()
+      .filter((e) => !e.final && e.text.trim())
+      .map((e) => ({ id: `live-${e.id}`, role: e.role, text: e.text, status: 'streaming' as const, createdAt: 0, voice: true }));
+  });
+  protected readonly suggestions = computed(() => this.agent().appearance.suggestedQuestions ?? []);
+  protected readonly showWelcome = computed(() => !this.chat.messages().length && !this.liveTurns().length);
+  protected readonly welcomeHint = computed(() =>
+    this.voiceAvailable() ? 'Tap the mic to talk, or type a message below.' : 'Type a message below.',
+  );
   protected readonly subtitle = computed(() => {
+    if (this.voiceActive()) return this.voiceStatus();
     const welcome = this.agent().appearance.welcomeMessage;
     if (welcome) return welcome;
     const state = this.chat.connection();
@@ -81,6 +121,7 @@ export class Panel {
     afterRenderEffect({
       write: () => {
         this.chat.messages();
+        this.liveTurns();
         this.chat.limitReached();
         const el = this.scroller()?.nativeElement;
         if (!el) return;
@@ -135,6 +176,21 @@ export class Panel {
       this.stick = true;
       this.showJump.set(false);
     }
+  }
+
+  /** Starts a voice conversation. Runs inside the click handler so the browser lets audio play. */
+  protected startVoice(): void {
+    this.stick = true;
+    // Voice continues the chat's conversation; the server greets only a brand-new one.
+    const conversationId = this.chat.activeConversationId() ?? undefined;
+    this.voice.start({
+      auth: async () => ({ token: await this.api.voiceToken(), conversationId }),
+      expectGreeting: this.agent().voice.speakGreeting && !conversationId,
+    });
+  }
+
+  protected endVoice(): void {
+    this.voice.stop();
   }
 
   protected newConversation(): void {

@@ -239,7 +239,8 @@
     const frame = d.createElement('iframe');
     frame.id = FRAME_ID;
     frame.title = 'Chat with ' + name;
-    frame.setAttribute('allow', 'clipboard-write');
+    // The widget also runs voice conversations: microphone in, spoken replies out.
+    frame.setAttribute('allow', 'microphone; autoplay; clipboard-write');
     frame.setAttribute('sandbox', SANDBOX);
     frame.setAttribute('aria-label', 'Chat with ' + name);
     // The token travels in the fragment: never sent to servers or in Referer.

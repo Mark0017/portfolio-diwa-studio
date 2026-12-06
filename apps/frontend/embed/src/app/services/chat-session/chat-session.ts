@@ -77,6 +77,29 @@ export class ChatSession {
     return true;
   }
 
+  /** Adds a finished voice turn to the thread, so text and voice read as one conversation. */
+  addVoiceTurn(role: ChatMessage['role'], text: string): void {
+    const clean = text.trim();
+    if (!clean) return;
+    this.messages.update((list) => [
+      ...list,
+      { id: uid(), role, text: clean, status: 'done', createdAt: Date.now(), voice: true },
+    ]);
+    this.persist();
+  }
+
+  /** The server conversation this thread continues, if one has started. */
+  activeConversationId(): string | null {
+    return this.conversationId;
+  }
+
+  /** A voice session started the conversation: typed messages continue it. */
+  adoptConversation(id: string): void {
+    if (this.conversationId) return;
+    this.conversationId = id;
+    this.persist();
+  }
+
   /** Re-sends the visitor message that produced the failed reply `replyId`. */
   retry(replyId: string): void {
     if (this.sending()) return;

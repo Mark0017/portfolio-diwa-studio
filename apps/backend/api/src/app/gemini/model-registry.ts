@@ -22,6 +22,11 @@ export interface ModelInfo {
   supportsSampling: boolean;
   /** Live models: whether speechConfig.languageCode is honoured. */
   supportsLanguageCode?: boolean;
+  /**
+   * Live models: whether `enableAffectiveDialog` (emotion-aware voice) is supported. Google
+   * removed it in Gemini 4 Live and 3.8 Live and says to omit the setting there.
+   */
+  supportsAffectiveDialog?: boolean;
 }
 
 const ALL_LEVELS: ThinkingLevelName[] = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'];
@@ -123,40 +128,63 @@ export const DEFAULT_LIVE_MODELS: ModelInfo[] = [
     supportsSampling: false,
     supportsLanguageCode: true,
   },
+  {
+    id: 'gemini-2.5-flash-native-audio-preview-12-2025',
+    label: 'Gemini 2.5 Flash Live',
+    kind: 'live',
+    stage: 'preview',
+    description: 'Older preview voice model. The only one with built-in emotion-aware voice.',
+    thinkingLevels: [],
+    defaultThinkingLevel: null,
+    supportsSampling: false,
+    // Native-audio 2.5 picks the spoken language itself and ignores languageCode.
+    supportsLanguageCode: false,
+    supportsAffectiveDialog: true,
+  },
 ];
 
-/** The 30 classic prebuilt voices (newer Live models offer more; these remain supported). */
-export const PREBUILT_VOICES: Array<{ name: string; style: string }> = [
-  { name: 'Zephyr', style: 'Bright' },
-  { name: 'Puck', style: 'Upbeat' },
-  { name: 'Charon', style: 'Informative' },
-  { name: 'Kore', style: 'Firm' },
-  { name: 'Fenrir', style: 'Excitable' },
-  { name: 'Leda', style: 'Youthful' },
-  { name: 'Orus', style: 'Firm' },
-  { name: 'Aoede', style: 'Breezy' },
-  { name: 'Callirrhoe', style: 'Easy-going' },
-  { name: 'Autonoe', style: 'Bright' },
-  { name: 'Enceladus', style: 'Breathy' },
-  { name: 'Iapetus', style: 'Clear' },
-  { name: 'Umbriel', style: 'Easy-going' },
-  { name: 'Algieba', style: 'Smooth' },
-  { name: 'Despina', style: 'Smooth' },
-  { name: 'Erinome', style: 'Clear' },
-  { name: 'Algenib', style: 'Gravelly' },
-  { name: 'Rasalgethi', style: 'Informative' },
-  { name: 'Laomedeia', style: 'Upbeat' },
-  { name: 'Achernar', style: 'Soft' },
-  { name: 'Alnilam', style: 'Firm' },
-  { name: 'Schedar', style: 'Even' },
-  { name: 'Gacrux', style: 'Mature' },
-  { name: 'Pulcherrima', style: 'Forward' },
-  { name: 'Achird', style: 'Friendly' },
-  { name: 'Zubenelgenubi', style: 'Casual' },
-  { name: 'Vindemiatrix', style: 'Gentle' },
-  { name: 'Sadachbia', style: 'Lively' },
-  { name: 'Sadaltager', style: 'Knowledgeable' },
-  { name: 'Sulafat', style: 'Warm' },
+export interface PrebuiltVoice {
+  name: string;
+  gender: 'Female' | 'Male';
+  style: string;
+}
+
+/**
+ * The 30 classic prebuilt voices (newer Live models offer more; these remain supported).
+ * Styles: Gemini API speech-generation docs. Genders: Google Cloud Chirp 3 HD voice list,
+ * which uses the same 30 names. Google does not document pitch for these voices.
+ */
+export const PREBUILT_VOICES: PrebuiltVoice[] = [
+  { name: 'Zephyr', gender: 'Female', style: 'Bright' },
+  { name: 'Puck', gender: 'Male', style: 'Upbeat' },
+  { name: 'Charon', gender: 'Male', style: 'Informative' },
+  { name: 'Kore', gender: 'Female', style: 'Firm' },
+  { name: 'Fenrir', gender: 'Male', style: 'Excitable' },
+  { name: 'Leda', gender: 'Female', style: 'Youthful' },
+  { name: 'Orus', gender: 'Male', style: 'Firm' },
+  { name: 'Aoede', gender: 'Female', style: 'Breezy' },
+  { name: 'Callirrhoe', gender: 'Female', style: 'Easy-going' },
+  { name: 'Autonoe', gender: 'Female', style: 'Bright' },
+  { name: 'Enceladus', gender: 'Male', style: 'Breathy' },
+  { name: 'Iapetus', gender: 'Male', style: 'Clear' },
+  { name: 'Umbriel', gender: 'Male', style: 'Easy-going' },
+  { name: 'Algieba', gender: 'Male', style: 'Smooth' },
+  { name: 'Despina', gender: 'Female', style: 'Smooth' },
+  { name: 'Erinome', gender: 'Female', style: 'Clear' },
+  { name: 'Algenib', gender: 'Male', style: 'Gravelly' },
+  { name: 'Rasalgethi', gender: 'Male', style: 'Informative' },
+  { name: 'Laomedeia', gender: 'Female', style: 'Upbeat' },
+  { name: 'Achernar', gender: 'Female', style: 'Soft' },
+  { name: 'Alnilam', gender: 'Male', style: 'Firm' },
+  { name: 'Schedar', gender: 'Male', style: 'Even' },
+  { name: 'Gacrux', gender: 'Female', style: 'Mature' },
+  { name: 'Pulcherrima', gender: 'Female', style: 'Forward' },
+  { name: 'Achird', gender: 'Male', style: 'Friendly' },
+  { name: 'Zubenelgenubi', gender: 'Male', style: 'Casual' },
+  { name: 'Vindemiatrix', gender: 'Female', style: 'Gentle' },
+  { name: 'Sadachbia', gender: 'Male', style: 'Lively' },
+  { name: 'Sadaltager', gender: 'Male', style: 'Knowledgeable' },
+  { name: 'Sulafat', gender: 'Female', style: 'Warm' },
 ];
 
 export const VOICE_LANGUAGES: Array<{ code: string; label: string }> = [

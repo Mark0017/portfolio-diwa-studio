@@ -1,0 +1,93 @@
+<div [formGroup]="group()">
+  <section class="form-section">
+    <div>
+      <h3 class="form-section-title">Voice</h3>
+      <p class="form-section-text">The voice visitors hear in voice conversations. All 30 are Gemini's free prebuilt voices.</p>
+    </div>
+    <fieldset class="form-fields">
+      <legend class="sr-only">Voice</legend>
+      <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        @for (voice of catalog().voices; track voice.name) {
+          <label class="choice-card">
+            <input type="radio" class="radio radio-primary radio-sm mt-0.5" formControlName="voiceName" [value]="voice.name" />
+            <span class="min-w-0">
+              <span class="block font-semibold text-ink">{{ voice.name }}</span>
+              <span class="mt-0.5 block text-sm text-ink-3">{{ voice.gender }}</span>
+              <span class="block text-sm text-signal-ink">{{ voice.style }}</span>
+            </span>
+          </label>
+        }
+      </div>
+    </fieldset>
+  </section>
+
+  <section class="form-section">
+    <div>
+      <h3 class="form-section-title">Tone</h3>
+      <p class="form-section-text">How replies sound, in chat and in voice.</p>
+    </div>
+    <fieldset class="form-fields">
+      <legend class="sr-only">Tone</legend>
+      <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        @for (tone of tones; track tone.value) {
+          <label class="choice-card">
+            <input type="radio" class="radio radio-primary radio-sm mt-0.5" formControlName="tone" [value]="tone.value" />
+            <span class="min-w-0">
+              <span class="block font-semibold text-ink">{{ tone.value }}</span>
+              <span class="mt-0.5 block text-sm text-ink-2">{{ tone.description }}</span>
+            </span>
+          </label>
+        }
+        <label class="choice-card">
+          <input type="radio" class="radio radio-primary radio-sm mt-0.5" formControlName="tone" value="custom" />
+          <span class="min-w-0">
+            <span class="block font-semibold text-ink">Custom</span>
+            <span class="mt-0.5 block text-sm text-ink-2">Describe it in your own words.</span>
+          </span>
+        </label>
+      </div>
+      @if (group().controls.tone.value === 'custom') {
+        <div class="field">
+          <label class="field-label" for="custom-tone">Custom tone</label>
+          <input id="custom-tone" class="input" formControlName="customTone" placeholder="Dry, witty and to the point"
+            aria-describedby="custom-tone-hint" [attr.aria-invalid]="customToneError() ? true : null" />
+          <p id="custom-tone-hint" class="field-hint">A few words, up to 120 characters.</p>
+          @if (customToneError(); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      }
+    </fieldset>
+  </section>
+
+  <section class="form-section">
+    <div>
+      <h3 class="form-section-title">Emotion</h3>
+      <p class="form-section-text">Whether the agent reacts to how the caller feels.</p>
+    </div>
+    <div class="form-fields">
+      <label class="toggle-row !pt-0">
+        <span>
+          <span class="field-label block">Emotion-aware voice</span>
+          <span id="emotion-hint" class="field-hint block">
+            Matches the caller's mood, for example calmer with an upset caller. Voice conversations only.
+          </span>
+        </span>
+        <input type="checkbox" class="toggle toggle-primary" formControlName="emotionAware" aria-describedby="emotion-hint" />
+      </label>
+      @if (group().controls.emotionAware.value) {
+        @let live = selectedLive();
+        <p class="rounded-lg px-3 py-2 text-sm" [class]="live?.supportsAffectiveDialog ? 'bg-signal-wash text-signal-ink' : 'bg-mist text-ink-2'" role="status">
+          @if (live?.supportsAffectiveDialog) {
+            Built into {{ live?.label }}, the voice model this agent uses.
+          } @else {
+            {{ live?.label ?? 'The selected voice model' }} doesn't have this built in, so the agent is instructed to listen for the caller's mood instead.
+            @if (nativeEmotionModel(); as native) {
+              For the built-in version, choose {{ native.label }} in the Voice settings.
+            }
+          }
+        </p>
+      }
+    </div>
+  </section>
+</div>

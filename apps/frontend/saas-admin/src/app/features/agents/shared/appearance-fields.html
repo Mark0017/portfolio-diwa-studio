@@ -22,6 +22,24 @@
             <p class="field-error">{{ m }}</p>
           }
         </div>
+        <fieldset class="field md:col-span-2" formArrayName="suggestedQuestions" aria-describedby="ap-questions-hint">
+          <legend class="field-label mb-1.5">Suggested questions <span class="optional">Optional</span></legend>
+          <div class="grid gap-2 md:grid-cols-3">
+            @for (c of questionControls(); track $index) {
+              <input
+                class="input"
+                [formControlName]="$index"
+                [attr.aria-label]="'Suggested question ' + ($index + 1)"
+                [attr.aria-invalid]="c.invalid || null"
+                [placeholder]="questionPlaceholders[$index]"
+              />
+            }
+          </div>
+          <p id="ap-questions-hint" class="field-hint">Tap-to-ask buttons on the welcome screen, up to 80 characters each. Leave empty to hide.</p>
+          @if (questionsTooLong()) {
+            <p class="field-error">Keep each question to 80 characters or fewer.</p>
+          }
+        </fieldset>
       </div>
     </section>
 
@@ -85,8 +103,8 @@
         </fieldset>
         <div class="field">
           <label class="field-label" for="ap-launcher">Launcher label <span class="optional">Optional</span></label>
-          <input id="ap-launcher" class="input" formControlName="launcherLabel" placeholder="Chat with us" aria-describedby="ap-launcher-hint" />
-          <p id="ap-launcher-hint" class="field-hint">Text beside the chat icon. Leave empty for an icon-only button.</p>
+          <input id="ap-launcher" class="input" formControlName="launcherLabel" [placeholder]="defaultLauncherLabel()" aria-describedby="ap-launcher-hint" />
+          <p id="ap-launcher-hint" class="field-hint">Text in the pill beside the launcher. Leave empty for “{{ defaultLauncherLabel() }}”.</p>
           @if (error('launcherLabel', 'Launcher label'); as m) {
             <p class="field-error">{{ m }}</p>
           }
@@ -134,7 +152,7 @@
     <div class="xl:sticky xl:top-20">
       <p class="mb-3 text-sm font-semibold">Live preview</p>
       @if (value(); as v) {
-        <app-widget-preview [appearance]="v" [agentName]="agentName()" [avatarUrl]="avatarUrl()" [greeting]="greeting()" />
+        <app-widget-preview [appearance]="v" [agentName]="agentName()" [avatarUrl]="avatarUrl()" [voiceEnabled]="voiceEnabled()" />
       }
     </div>
   </aside>

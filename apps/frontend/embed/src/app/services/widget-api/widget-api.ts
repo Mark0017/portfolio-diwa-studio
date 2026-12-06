@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import type { PublicAgent } from '../../shared/models/interface/agent.interface';
 import type { ChatStreamEvent } from '../../shared/models/interface/chat.interface';
 import { LAUNCH_PARAMS } from '../../shared/utils/launch-params';
+import { tokenExpiry } from '../../shared/utils/voice-chat';
 import { HostBridge } from '../host-bridge/host-bridge';
 import { ApiError } from './api-error';
 import { readSse } from './sse-reader';
@@ -38,6 +39,14 @@ export class WidgetApi {
     } finally {
       this.renewing.set(false);
     }
+  }
+
+  /** Session token for the voice socket, renewed first when missing or expiring within a minute. */
+  async voiceToken(): Promise<string> {
+    const expires = this.token ? tokenExpiry(this.token) : null;
+    if (!this.token || (expires !== null && expires - Date.now() < 60_000)) await this.renewToken();
+    if (!this.token) throw ApiError.network();
+    return this.token;
   }
 
   /** `GET /public/session/agent` — the agent's latest public configuration. */

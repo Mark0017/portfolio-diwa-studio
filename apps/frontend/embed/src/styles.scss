@@ -312,6 +312,14 @@
       background: var(--diwa-fg);
       color: var(--diwa-surface);
     }
+
+    // Empty field + voice on: the button starts a voice conversation.
+    &.is-mic {
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--diwa-secondary), var(--diwa-primary));
+      color: var(--diwa-on-primary);
+      box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--diwa-primary) 70%, transparent);
+    }
   }
 
   .diwa-counter {

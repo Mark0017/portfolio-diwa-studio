@@ -62,4 +62,20 @@ describe('buildSystemInstruction', () => {
     const text = buildSystemInstruction(agent, { channel: 'text' });
     expect(text).not.toContain('Speak slowly.');
   });
+
+  it('expands a tone preset into a description and keeps custom tones as written', () => {
+    const preset = buildSystemInstruction(makeAgent({ config: { tone: 'Friendly' } }), { channel: 'text' });
+    expect(preset).toContain('Tone of voice: Friendly (warm and conversational)');
+    const custom = buildSystemInstruction(makeAgent({ config: { tone: 'Dry and witty' } }), { channel: 'text' });
+    expect(custom).toContain('Tone of voice: Dry and witty\n');
+  });
+
+  it("asks voice sessions to adapt to the caller's mood only when emotion-aware is on", () => {
+    const voiceConfig = (emotionAware: boolean) => sanitizeVoice({ enabled: true, emotionAware }, testRegistry);
+    const aware = makeAgent({ config: { voice: voiceConfig(true) } });
+    expect(buildSystemInstruction(aware, { channel: 'voice' })).toContain("caller's mood");
+    expect(buildSystemInstruction(aware, { channel: 'text' })).not.toContain("caller's mood");
+    const plain = makeAgent({ config: { voice: voiceConfig(false) } });
+    expect(buildSystemInstruction(plain, { channel: 'voice' })).not.toContain("caller's mood");
+  });
 });
