@@ -12,6 +12,24 @@ export interface PromptOptions {
   knowledgeTool?: boolean;
 }
 
+/** Tone presets offered in the admin Personality step; any other tone is free text. */
+const TONE_PRESETS: Record<string, string> = {
+  professional: 'polite, precise and calm',
+  friendly: 'warm and conversational',
+  casual: 'relaxed, like chatting with a friend',
+};
+
+const EMOTION_GUIDANCE =
+  "Pay attention to the caller's mood from how they sound as well as what they say, and adapt: " +
+  'slow down and stay calm and reassuring with someone upset or frustrated, match the energy of someone excited, ' +
+  'and keep it brief with someone in a hurry.';
+
+function describeTone(tone: string): string {
+  const value = tone.trim();
+  const preset = TONE_PRESETS[value.toLowerCase()];
+  return preset ? `${value} (${preset})` : value;
+}
+
 function section(title: string, body: string | null | undefined): string {
   return body && body.trim() ? `## ${title}\n${body.trim()}\n` : '';
 }
@@ -33,7 +51,7 @@ export function buildSystemInstruction(agent: RuntimeAgent, options: PromptOptio
 
   const persona = [
     c.personality && `Personality: ${c.personality.trim()}`,
-    c.tone && `Tone of voice: ${c.tone.trim()}`,
+    c.tone && `Tone of voice: ${describeTone(c.tone)}`,
     c.responseStyle && `Response style: ${c.responseStyle.trim()}`,
   ]
     .filter(Boolean)
@@ -42,7 +60,10 @@ export function buildSystemInstruction(agent: RuntimeAgent, options: PromptOptio
   parts.push(section('Conversation behaviour', c.conversationBehavior));
   parts.push(section('Rules and restrictions', c.rules));
   parts.push(section('Additional instructions', c.additionalInstructions));
-  if (options.channel === 'voice') parts.push(section('Voice guidance', c.voice.voiceInstructions));
+  if (options.channel === 'voice') {
+    const guidance = [c.voice.voiceInstructions, c.voice.emotionAware && EMOTION_GUIDANCE].filter(Boolean).join('\n');
+    parts.push(section('Voice guidance', guidance));
+  }
 
   const fallback = c.fallbackResponse?.trim() || DEFAULT_FALLBACK;
   const platform = [

@@ -1,6 +1,6 @@
 /**
- * Globals installed by the chat widget loader (`embed-loader.js` → `window.Diwa`) and the
- * voice orb loader (`orb-loader.js` → `window.DiwaOrb`). Contract section 5.
+ * Global installed by the widget loader (`embed-loader.js` → `window.Diwa`): chat, plus voice
+ * when the agent has it. Contract section 5.
  */
 export interface DiwaLoaderOptions {
   agentId: string;
@@ -21,6 +21,5 @@ export interface DiwaLoaderApi {
 declare global {
   interface Window {
     Diwa?: DiwaLoaderApi;
-    DiwaOrb?: DiwaLoaderApi;
   }
 }

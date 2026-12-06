@@ -41,7 +41,10 @@
         }
       </div>
       <label class="toggle-row">
-        <span class="field-label">Chat widget</span>
+        <span>
+          <span class="field-label block">Chat widget</span>
+          <span class="field-hint block">{{ voiceEnabled() ? 'Visitors can type or tap the mic to talk.' : 'Text chat. Enable voice to add the mic.' }}</span>
+        </span>
         <input type="checkbox" class="toggle toggle-primary" formControlName="embedEnabled" />
       </label>
       <label class="toggle-row">

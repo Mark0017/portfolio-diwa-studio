@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import type { PortfolioAgent } from '../../../../services/api.types';
-import { DiwaLoader, type LoaderKind } from '../../../../services/diwa-loader';
+import { DiwaLoader } from '../../../../services/diwa-loader';
 import { PortfolioApi } from '../../../../services/portfolio-api';
 import { agentColors, initialsOf } from '../../../../shared/agent-identity';
 import { PROFILE } from '../../../../shared/data/profile.data';
@@ -14,7 +14,7 @@ interface AgentCard {
   colorB: string;
 }
 
-/** Published AI agents from `GET /public/portfolio/agents`, each openable as widget or orb. */
+/** Published AI agents from `GET /public/portfolio/agents`, each opening the chat + voice widget. */
 @Component({
   selector: 'app-ai-solutions-section',
   imports: [Reveal],
@@ -35,7 +35,7 @@ export class AiSolutionsSection {
       return { agent, initials: initialsOf(agent.displayName), colorA: a, colorB: b };
     }),
   );
-  /** Which button is opening ("<agentId>:chat"), and per-agent loader errors. */
+  /** The agent whose widget is opening, and per-agent loader errors. */
   protected readonly opening = signal<string | null>(null);
   protected readonly errors = signal<Record<string, string>>({});
 
@@ -48,18 +48,16 @@ export class AiSolutionsSection {
     void this.api.loadAgents(true);
   }
 
-  protected async open(agent: PortfolioAgent, kind: LoaderKind): Promise<void> {
-    const key = `${agent.id}:${kind}`;
+  protected async open(agent: PortfolioAgent): Promise<void> {
     if (this.opening()) return;
-    this.opening.set(key);
+    this.opening.set(agent.id);
     this.errors.update((all) => {
       const next = { ...all };
       delete next[agent.id];
       return next;
     });
     try {
-      if (kind === 'chat') await this.loader.openChat(agent.id);
-      else await this.loader.openVoice(agent.id);
+      await this.loader.open(agent.id);
     } catch (error) {
       this.errors.update((all) => ({ ...all, [agent.id]: (error as Error).message }));
     } finally {

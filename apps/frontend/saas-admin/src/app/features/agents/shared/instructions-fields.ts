@@ -78,8 +78,8 @@ export class InstructionsFields {
     },
     {
       title: 'Personality and style',
-      text: 'How replies should sound and look.',
-      fields: byKey(['personality', 'tone', 'responseStyle']),
+      text: 'How replies should sound and look. Pick the tone under Personality.',
+      fields: byKey(['personality', 'responseStyle']),
     },
     {
       title: 'Conversation',

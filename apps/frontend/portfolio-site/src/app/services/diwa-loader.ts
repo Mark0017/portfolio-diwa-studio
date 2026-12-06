@@ -1,75 +1,81 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
-import type { DiwaLoaderApi } from './diwa-globals';
-
-export type LoaderKind = 'chat' | 'voice';
 
 /**
- * Opens the DIWA chat widget or voice orb for an agent. The loader scripts are injected
- * lazily, once, the first time a visitor asks for them, and without data attributes so they
- * do not initialise themselves.
+ * Runs the DIWA widget on the portfolio: one launcher, with chat and (when the agent has it)
+ * voice in the same panel. The loader script is injected lazily, once, and without data
+ * attributes so it does not initialise itself.
  */
 @Injectable({ providedIn: 'root' })
 export class DiwaLoader {
   private readonly document = inject(DOCUMENT);
-  private readonly scripts = new Map<string, Promise<void>>();
-  private readonly active: Record<LoaderKind, string | null> = { chat: null, voice: null };
+  private scriptLoad: Promise<void> | null = null;
+  private active: string | null = null;
+  /** The page-load start and card clicks run one at a time, in call order. */
+  private queue: Promise<void> = Promise.resolve();
 
-  /** Opens the chat widget (`window.Diwa`) for `agentId`. Rejects with a readable message. */
-  openChat(agentId: string): Promise<void> {
-    return this.open('chat', agentId);
+  /** Opens the widget for `agentId`, switching agents if needed. Rejects with a readable message. */
+  open(agentId: string): Promise<void> {
+    return this.enqueue(() => this.start(agentId, true));
   }
 
-  /** Opens the voice orb (`window.DiwaOrb`) for `agentId`. Rejects with a readable message. */
-  openVoice(agentId: string): Promise<void> {
-    return this.open('voice', agentId);
+  /**
+   * Shows the agent's launcher, closed, in the corner set in its appearance. Never rejects: if
+   * something fails, the launcher just does not appear. An agent the visitor already opened
+   * from a card is left as it is.
+   */
+  async showLauncher(agentId: string): Promise<void> {
+    await this.enqueue(async () => {
+      if (!this.active) await this.start(agentId, false);
+    }).catch(() => undefined);
   }
 
-  private async open(kind: LoaderKind, agentId: string): Promise<void> {
-    const url = kind === 'chat' ? environment.embedLoaderUrl : environment.orbLoaderUrl;
-    const label = kind === 'chat' ? 'chat widget' : 'voice assistant';
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const run = this.queue.then(task);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async start(agentId: string, autoOpen: boolean): Promise<void> {
     try {
-      await this.loadScript(url);
+      await this.loadScript(environment.embedLoaderUrl);
     } catch {
-      throw new Error(`The ${label} could not be loaded. Please try again later.`);
+      throw new Error('The assistant could not be loaded. Please try again later.');
     }
-    const win = this.document.defaultView;
-    const api: DiwaLoaderApi | undefined = kind === 'chat' ? win?.Diwa : win?.DiwaOrb;
-    if (!api) throw new Error(`The ${label} is unavailable right now.`);
+    const api = this.document.defaultView?.Diwa;
+    if (!api) throw new Error('The assistant is unavailable right now.');
 
     try {
-      if (this.active[kind] === agentId) {
-        api.open();
+      if (this.active === agentId) {
+        if (autoOpen) api.open();
         return;
       }
-      // Only one widget (and one orb) exists per page: destroy before switching agents.
+      // Only one widget exists per page: destroy before switching agents.
       await api.destroy();
-      this.active[kind] = null;
-      await api.init({ agentId, apiUrl: environment.apiUrl, deployment: 'portfolio', autoOpen: true });
-      this.active[kind] = agentId;
+      this.active = null;
+      await api.init({ agentId, apiUrl: environment.apiUrl, deployment: 'portfolio', autoOpen });
+      this.active = agentId;
     } catch {
-      this.active[kind] = null;
-      throw new Error(`The ${label} could not start. Please try again later.`);
+      this.active = null;
+      throw new Error('The assistant could not start. Please try again later.');
     }
   }
 
   private loadScript(src: string): Promise<void> {
-    const cached = this.scripts.get(src);
-    if (cached) return cached;
-    const promise = new Promise<void>((resolve, reject) => {
+    if (this.scriptLoad) return this.scriptLoad;
+    this.scriptLoad = new Promise<void>((resolve, reject) => {
       const script = this.document.createElement('script');
       script.src = src;
       script.async = true;
       script.onload = () => resolve();
       script.onerror = () => {
         script.remove();
-        this.scripts.delete(src); // allow a later retry
+        this.scriptLoad = null; // allow a later retry
         reject(new Error(`Failed to load ${src}`));
       };
       this.document.head.appendChild(script);
     });
-    this.scripts.set(src, promise);
-    return promise;
+    return this.scriptLoad;
   }
 }

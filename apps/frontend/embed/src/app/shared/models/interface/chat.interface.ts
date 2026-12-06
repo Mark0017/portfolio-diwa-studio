@@ -33,6 +33,8 @@ export interface ChatMessage {
   text: string;
   status: ChatMessageStatus;
   createdAt: number;
+  /** Spoken in a voice conversation (shown with a mic mark). */
+  voice?: boolean;
   /** The reply was cut short by an upstream failure after partial output. */
   partial?: boolean;
   error?: ChatErrorInfo;

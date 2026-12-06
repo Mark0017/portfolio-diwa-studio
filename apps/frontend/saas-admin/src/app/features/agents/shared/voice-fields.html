@@ -2,13 +2,13 @@
   <section class="form-section">
     <div>
       <h3 class="form-section-title">Voice conversations</h3>
-      <p class="form-section-text">Lets visitors talk to the agent through the voice orb. The agent uses the same instructions and knowledge as in chat.</p>
+      <p class="form-section-text">Lets visitors talk to the agent with the mic in the chat widget and through the voice orb. The agent uses the same instructions and knowledge as in chat.</p>
     </div>
     <div class="form-fields">
       <label class="toggle-row !pt-0">
         <span>
           <span class="field-label block">Enable voice</span>
-          <span class="field-hint block">Required for the voice orb to go live. You can still test voice in the playground while it's off.</span>
+          <span class="field-hint block">Required for the widget's mic and the voice orb. You can still test voice in the playground while it's off.</span>
         </span>
         <input type="checkbox" class="toggle toggle-primary" formControlName="enabled" />
       </label>
@@ -17,8 +17,8 @@
 
   <section class="form-section" [class.opacity-70]="!enabled()">
     <div>
-      <h3 class="form-section-title">Model and voice</h3>
-      <p class="form-section-text">Which real-time model speaks, and in which voice.</p>
+      <h3 class="form-section-title">Model and language</h3>
+      <p class="form-section-text">Which real-time model speaks, and in which language. The voice itself is chosen under Personality.</p>
     </div>
     <div class="form-fields md:grid-cols-2">
       <div class="field">
@@ -41,21 +41,6 @@
         </select>
         <p id="voice-language-hint" class="field-hint">Auto lets the model reply in the language the visitor speaks.</p>
       </div>
-
-      <fieldset class="field md:col-span-2">
-        <legend class="field-label mb-2">Voice</legend>
-        <div class="grid max-h-[18rem] grid-cols-2 gap-2 overflow-y-auto pr-1 scroll-thin sm:grid-cols-3 xl:grid-cols-5">
-          @for (voice of catalog().voices; track voice.name) {
-            <label class="choice-card !items-center !gap-2.5 !px-3 !py-2.5">
-              <input type="radio" class="radio radio-primary radio-xs" formControlName="voiceName" [value]="voice.name" />
-              <span class="min-w-0">
-                <span class="block truncate text-sm font-semibold">{{ voice.name }}</span>
-                <span class="block truncate text-xs text-ink-3">{{ voice.style }}</span>
-              </span>
-            </label>
-          }
-        </div>
-      </fieldset>
     </div>
   </section>
 

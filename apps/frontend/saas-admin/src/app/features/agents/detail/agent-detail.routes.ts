@@ -4,6 +4,7 @@ import { unsavedChangesGuard } from '../../../core/auth/guards';
 export const agentDetailTabs = [
   { path: 'overview', label: 'Overview', icon: 'bi-grid-1x2' },
   { path: 'basics', label: 'Basics', icon: 'bi-person-bounding-box' },
+  { path: 'personality', label: 'Personality', icon: 'bi-emoji-smile' },
   { path: 'instructions', label: 'Instructions', icon: 'bi-card-text' },
   { path: 'model', label: 'Model', icon: 'bi-cpu' },
   { path: 'voice', label: 'Voice', icon: 'bi-soundwave' },

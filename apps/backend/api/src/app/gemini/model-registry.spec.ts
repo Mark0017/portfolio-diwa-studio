@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sanitizeVoice } from '../agents/agent-settings';
 import { fakeConfig } from '../testing/fixtures';
 import { GeminiService } from './gemini.service';
-import { buildModelRegistry, DEFAULT_LIVE_MODELS, DEFAULT_TEXT_MODELS } from './model-registry';
+import { buildModelRegistry, DEFAULT_LIVE_MODELS, DEFAULT_TEXT_MODELS, PREBUILT_VOICES } from './model-registry';
 
 describe('buildModelRegistry', () => {
   it('uses the built-in lists and their first entries as defaults', () => {
@@ -73,5 +73,30 @@ describe('sanitizeVoice', () => {
     expect(voice.liveModel).toBe(registry.defaultLiveModel);
     expect(voice.languageCode).toBeNull();
     expect(voice.maxSessionMinutes).toBe(15);
+  });
+
+  it('keeps emotion awareness off unless it is explicitly turned on', () => {
+    expect(sanitizeVoice({}, registry).emotionAware).toBe(false);
+    expect(sanitizeVoice({ emotionAware: 'yes' }, registry).emotionAware).toBe(false);
+    expect(sanitizeVoice({ emotionAware: true }, registry).emotionAware).toBe(true);
+  });
+});
+
+describe('prebuilt voices', () => {
+  it('lists the 30 voices, each with a gender and a style', () => {
+    expect(PREBUILT_VOICES).toHaveLength(30);
+    for (const voice of PREBUILT_VOICES) {
+      expect(['Female', 'Male']).toContain(voice.gender);
+      expect(voice.style).toBeTruthy();
+    }
+    expect(PREBUILT_VOICES.find((v) => v.name === 'Zephyr')?.gender).toBe('Female');
+    expect(PREBUILT_VOICES.find((v) => v.name === 'Puck')?.gender).toBe('Male');
+  });
+});
+
+describe('live model capabilities', () => {
+  it('marks only Gemini 2.5 Flash Live as supporting native emotion-aware dialog', () => {
+    const supporting = DEFAULT_LIVE_MODELS.filter((m) => m.supportsAffectiveDialog).map((m) => m.id);
+    expect(supporting).toEqual(['gemini-2.5-flash-native-audio-preview-12-2025']);
   });
 });

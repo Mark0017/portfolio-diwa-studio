@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ColorField } from '../../../shared/ui/color-field';
 import { fieldError, type AppearanceForm, type AppearanceValue } from './agent-forms';
@@ -15,9 +15,19 @@ export class AppearanceFields {
   readonly group = input.required<AppearanceForm>();
   readonly agentName = input('');
   readonly avatarUrl = input<string | null>(null);
-  readonly greeting = input<string | null>(null);
+  /** Voice is on: the launcher defaults to "Talk to …" instead of "Chat with …". */
+  readonly voiceEnabled = input(false);
 
   protected readonly value = signal<AppearanceValue | null>(null);
+  protected readonly questionControls = computed(() => this.group().controls.suggestedQuestions.controls);
+  protected readonly questionsTooLong = computed(() => {
+    this.value(); // re-check on every edit
+    return this.group().controls.suggestedQuestions.controls.some((c) => c.hasError('maxlength'));
+  });
+  protected readonly defaultLauncherLabel = computed(
+    () => `${this.voiceEnabled() ? 'Talk to' : 'Chat with'} ${this.value()?.displayName.trim() || this.agentName() || 'your agent'}`,
+  );
+  protected readonly questionPlaceholders = ['What can you help me with?', 'How does pricing work?', 'Can I book a call?'];
 
   protected readonly themes = [
     { value: 'light', label: 'Light' },

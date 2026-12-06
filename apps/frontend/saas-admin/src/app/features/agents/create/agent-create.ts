@@ -19,12 +19,14 @@ import {
   createDeploymentForm,
   createInstructionsForm,
   createModelForm,
+  createPersonalityForm,
   createVoiceForm,
   defaultModelValue,
   toAppearancePayload,
   toDeploymentPayload,
   toInstructionsPayload,
   toModelPayload,
+  toPersonalityPayload,
   toUpdateAgent,
   toVoicePayload,
 } from '../shared/agent-forms';
@@ -33,6 +35,7 @@ import { BasicsFields } from '../shared/basics-fields';
 import { DeploymentFields } from '../shared/deployment-fields';
 import { InstructionsFields } from '../shared/instructions-fields';
 import { ModelFields } from '../shared/model-fields';
+import { PersonalityFields } from '../shared/personality-fields';
 import { VoiceFields } from '../shared/voice-fields';
 
 const TEMPLATES = [
@@ -63,14 +66,14 @@ const TEMPLATES = [
   },
 ] as const;
 
-const STEPS = ['Basics', 'Instructions', 'Model', 'Voice', 'Appearance', 'Deployment', 'Review'] as const;
+const STEPS = ['Basics', 'Personality', 'Instructions', 'Model', 'Voice', 'Appearance', 'Deployment', 'Review'] as const;
 const REVIEW = STEPS.length - 1;
 
 @Component({
   selector: 'app-agent-create',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    NgTemplateOutlet, PageHeader, ErrorState, BasicsFields, InstructionsFields,
+    NgTemplateOutlet, PageHeader, ErrorState, BasicsFields, PersonalityFields, InstructionsFields,
     ModelFields, VoiceFields, AppearanceFields, DeploymentFields,
   ],
   templateUrl: './agent-create.html',
@@ -95,6 +98,7 @@ export class AgentCreate implements HasUnsavedChanges {
   protected readonly categories = signal<string[]>([]);
 
   protected readonly basics = createBasicsForm();
+  protected readonly personality = createPersonalityForm();
   protected readonly instructions = createInstructionsForm();
   protected readonly model = createModelForm();
   protected readonly voice = createVoiceForm();
@@ -102,7 +106,7 @@ export class AgentCreate implements HasUnsavedChanges {
   protected readonly deployment = createDeploymentForm();
 
   private readonly forms: readonly AbstractControl[] = [
-    this.basics, this.instructions, this.model, this.voice, this.appearance, this.deployment,
+    this.basics, this.personality, this.instructions, this.model, this.voice, this.appearance, this.deployment,
   ];
   constructor() {
     this.models.ensure();
@@ -174,13 +178,15 @@ export class AgentCreate implements HasUnsavedChanges {
     }
     const basics = this.basics.getRawValue();
     const model = this.model.getRawValue();
+    const personality = toPersonalityPayload(this.personality.getRawValue());
     const payload: CreateAgent = {
       ...toUpdateAgent(basics),
       name: basics.name.trim(),
       config: {
         ...toInstructionsPayload(this.instructions.getRawValue()),
         ...(model.model ? toModelPayload(model, this.models.catalog()) : {}),
-        voice: toVoicePayload(this.voice.getRawValue()),
+        tone: personality.tone,
+        voice: { ...toVoicePayload(this.voice.getRawValue()), ...personality.voice },
         appearance: toAppearancePayload(this.appearance.getRawValue()),
       },
       deployment: toDeploymentPayload(this.deployment.getRawValue()),
@@ -215,8 +221,9 @@ export class AgentCreate implements HasUnsavedChanges {
   }
 
   private firstInvalidStep(before: number): number {
-    const index = this.forms.slice(0, before).findIndex((form, step) =>
-      form.invalid && (step !== 2 || !!this.models.catalog()?.text.length),
+    // The model step can be passed when no models loaded: the server default applies.
+    const index = this.forms.slice(0, before).findIndex((form) =>
+      form.invalid && (form !== this.model || !!this.models.catalog()?.text.length),
     );
     this.validationError.set(index !== -1);
     if (index !== -1) this.forms[index].markAllAsTouched();

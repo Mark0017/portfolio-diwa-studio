@@ -1,4 +1,4 @@
-import { FormControl, FormGroup, Validators, type AbstractControl, type ValidationErrors } from '@angular/forms';
+import { FormArray, FormControl, FormGroup, Validators, type AbstractControl, type ValidationErrors } from '@angular/forms';
 import type {
   AgentConfig,
   AgentDeployment,
@@ -98,7 +98,6 @@ export interface InstructionField {
 export type InstructionKey =
   | 'systemInstructions'
   | 'personality'
-  | 'tone'
   | 'responseStyle'
   | 'primaryObjective'
   | 'audience'
@@ -140,15 +139,6 @@ export const INSTRUCTION_FIELDS: InstructionField[] = [
     placeholder: 'Warm, curious and practical. Never pushy.',
     max: 4000,
     rows: 2,
-  },
-  {
-    key: 'tone',
-    label: 'Tone',
-    hint: 'A few words describing the voice, for example "friendly and concise".',
-    placeholder: 'Friendly and professional',
-    max: 120,
-    rows: 1,
-    input: true,
   },
   {
     key: 'responseStyle',
@@ -226,6 +216,47 @@ export function toInstructionsPayload(v: InstructionsValue): UpdateConfig {
   return body;
 }
 
+// ------------------------------------------------------------- personality
+
+/** Tone presets. The API expands each into a fuller description in the prompt. */
+export const TONE_PRESETS = [
+  { value: 'Professional', description: 'Polite, precise, and calm.' },
+  { value: 'Friendly', description: 'Warm and conversational.' },
+  { value: 'Casual', description: 'Relaxed, like chatting with a friend.' },
+] as const;
+
+/** A preset value, 'custom' for free text, or '' when no tone is set. */
+export type ToneChoice = (typeof TONE_PRESETS)[number]['value'] | 'custom' | '';
+
+export function createPersonalityForm() {
+  return new FormGroup({
+    voiceName: text('Zephyr'),
+    tone: new FormControl<ToneChoice>('Professional', { nonNullable: true }),
+    customTone: text('', [Validators.maxLength(120)]),
+    emotionAware: flag(false),
+  });
+}
+export type PersonalityForm = ReturnType<typeof createPersonalityForm>;
+export type PersonalityValue = ReturnType<PersonalityForm['getRawValue']>;
+
+export function personalityFromConfig(config: AgentConfig): PersonalityValue {
+  const tone = config.tone?.trim() ?? '';
+  const preset = TONE_PRESETS.find((p) => p.value.toLowerCase() === tone.toLowerCase());
+  return {
+    voiceName: config.voice.voiceName,
+    tone: preset ? preset.value : tone ? 'custom' : '',
+    customTone: preset ? '' : tone,
+    emotionAware: config.voice.emotionAware,
+  };
+}
+
+export function toPersonalityPayload(v: PersonalityValue): UpdateConfig & { voice: Partial<VoiceSettings> } {
+  return {
+    tone: v.tone === 'custom' ? orNull(v.customTone) : v.tone || null,
+    voice: { voiceName: v.voiceName, emotionAware: v.emotionAware },
+  };
+}
+
 // ------------------------------------------------------------------- model
 
 export function createModelForm() {
@@ -282,7 +313,6 @@ export function createVoiceForm() {
   return new FormGroup({
     enabled: flag(false),
     liveModel: text(''),
-    voiceName: text('Zephyr'),
     languageCode: text(''),
     speakGreeting: flag(true),
     greetingText: text('', [Validators.maxLength(500)]),
@@ -305,7 +335,6 @@ export function voiceFromSettings(v: VoiceSettings): VoiceValue {
   return {
     enabled: v.enabled,
     liveModel: v.liveModel,
-    voiceName: v.voiceName,
     languageCode: v.languageCode ?? '',
     speakGreeting: v.speakGreeting,
     greetingText: v.greetingText ?? '',
@@ -326,7 +355,6 @@ export function defaultVoiceValue(catalog: ModelCatalog | null): VoiceValue {
 export function toVoicePayload(v: VoiceValue): Partial<VoiceSettings> {
   const body: Partial<VoiceSettings> = {
     enabled: v.enabled,
-    voiceName: v.voiceName,
     languageCode: v.languageCode || null,
     speakGreeting: v.speakGreeting,
     greetingText: orNull(v.greetingText),
@@ -344,6 +372,8 @@ export function toVoicePayload(v: VoiceValue): Partial<VoiceSettings> {
 
 // -------------------------------------------------------------- appearance
 
+export const SUGGESTED_QUESTION_SLOTS = 3;
+
 export function createAppearanceForm() {
   return new FormGroup({
     displayName: text('', [Validators.maxLength(120)]),
@@ -359,6 +389,10 @@ export function createAppearanceForm() {
     showBranding: flag(true),
     brandingText: text('', [Validators.maxLength(60)]),
     orbStyle: new FormControl<AppearanceSettings['orbStyle']>('aurora', { nonNullable: true }),
+    /** Always three boxes; empty ones are dropped on save. */
+    suggestedQuestions: new FormArray(
+      Array.from({ length: SUGGESTED_QUESTION_SLOTS }, () => text('', [Validators.maxLength(80)])),
+    ),
   });
 }
 export type AppearanceForm = ReturnType<typeof createAppearanceForm>;
@@ -379,6 +413,10 @@ export function appearanceFromSettings(a: AppearanceSettings): AppearanceValue {
     showBranding: a.showBranding,
     brandingText: a.brandingText ?? '',
     orbStyle: a.orbStyle,
+    suggestedQuestions: Array.from(
+      { length: SUGGESTED_QUESTION_SLOTS },
+      (_, i) => a.suggestedQuestions?.[i] ?? '',
+    ),
   };
 }
 
@@ -397,6 +435,7 @@ export function toAppearancePayload(v: AppearanceValue): Partial<AppearanceSetti
     showBranding: v.showBranding,
     brandingText: orNull(v.brandingText),
     orbStyle: v.orbStyle,
+    suggestedQuestions: v.suggestedQuestions.map((q) => q.trim()).filter(Boolean),
   };
 }
 

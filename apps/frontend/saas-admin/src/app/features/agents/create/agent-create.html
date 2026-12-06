@@ -33,38 +33,56 @@
       <app-basics-fields [group]="basics" [categories]="categories()" />
     }
     @case (1) {
-      <app-instructions-fields [group]="instructions" />
+      @if (models.catalog(); as catalog) {
+        <app-personality-fields [group]="personality" [catalog]="catalog" [liveModel]="voice.controls.liveModel.value" />
+      } @else {
+        <ng-container [ngTemplateOutlet]="catalogStatus" />
+      }
     }
     @case (2) {
+      <app-instructions-fields [group]="instructions" />
+    }
+    @case (3) {
       @if (models.catalog(); as catalog) {
         <app-model-fields [group]="model" [catalog]="catalog" />
       } @else {
         <ng-container [ngTemplateOutlet]="catalogStatus" />
       }
     }
-    @case (3) {
+    @case (4) {
       @if (models.catalog(); as catalog) {
         <app-voice-fields [group]="voice" [catalog]="catalog" />
       } @else {
         <ng-container [ngTemplateOutlet]="catalogStatus" />
       }
     }
-    @case (4) {
-      <app-appearance-fields [group]="appearance" [agentName]="basics.controls.name.value"
-        [avatarUrl]="basics.controls.avatarUrl.value || null" [greeting]="instructions.controls.greetingMessage.value || null" />
-    }
     @case (5) {
-      <app-deployment-fields [group]="deployment" [voiceEnabled]="voice.controls.enabled.value" [canFeature]="false" />
+      <app-appearance-fields [group]="appearance" [agentName]="basics.controls.name.value"
+        [avatarUrl]="basics.controls.avatarUrl.value || null" [voiceEnabled]="voice.controls.enabled.value" />
     }
     @case (6) {
+      <app-deployment-fields [group]="deployment" [voiceEnabled]="voice.controls.enabled.value" [canFeature]="false" />
+    }
+    @case (7) {
       @let basicsValue = basics.getRawValue();
+      @let personalityValue = personality.getRawValue();
       @let voiceValue = voice.getRawValue();
       @let targets = deployment.getRawValue();
       <dl class="grid gap-4 sm:grid-cols-2">
         <div><dt class="field-label">Name</dt><dd>{{ basicsValue.name }}</dd></div>
         <div><dt class="field-label">Requested slug</dt><dd>{{ basicsValue.slug || 'Generated from the name' }}</dd></div>
         <div><dt class="field-label">Text model</dt><dd>{{ model.controls.model.value || 'Server default' }}</dd></div>
-        <div><dt class="field-label">Voice</dt><dd>{{ voiceValue.enabled ? voiceValue.voiceName : 'Disabled' }}</dd></div>
+        <div>
+          <dt class="field-label">Voice</dt>
+          <dd>
+            {{ personalityValue.voiceName }}{{ personalityValue.emotionAware ? ', emotion-aware' : '' }}
+            @if (!voiceValue.enabled) { <span class="text-ink-3">(voice conversations off)</span> }
+          </dd>
+        </div>
+        <div>
+          <dt class="field-label">Tone</dt>
+          <dd>{{ personalityValue.tone === 'custom' ? (personalityValue.customTone.trim() || 'Not set') : (personalityValue.tone || 'Not set') }}</dd>
+        </div>
         <div><dt class="field-label">Visibility</dt><dd>{{ targets.isPublic ? 'Public' : 'Private' }}</dd></div>
         <div>
           <dt class="field-label">Enabled channels</dt>

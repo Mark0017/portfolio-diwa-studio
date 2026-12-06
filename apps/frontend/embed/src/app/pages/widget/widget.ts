@@ -14,12 +14,15 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChatSession } from '../../services/chat-session/chat-session';
 import { HostBridge } from '../../services/host-bridge/host-bridge';
+import { VoiceClient } from '../../services/voice/voice-client';
+import { VoiceThread } from '../../services/voice-thread/voice-thread';
 import { ApiError } from '../../services/widget-api/api-error';
 import { WidgetApi } from '../../services/widget-api/widget-api';
 import { Fab } from '../../shared/component/fab/fab';
 import { Panel } from '../../shared/component/panel/panel';
 import type { PublicAgent } from '../../shared/models/interface/agent.interface';
 import { LAUNCH_PARAMS } from '../../shared/utils/launch-params';
+import { launcherLabel } from '../../shared/utils/voice-chat';
 import {
   type BoxSize,
   LAUNCHER_GUTTER,
@@ -44,12 +47,15 @@ const NUDGE_KEY = 'diwa:nudged:';
   selector: 'app-widget',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Fab, Panel],
+  providers: [VoiceClient, VoiceThread],
   templateUrl: './widget.html',
 })
 export class Widget {
   private readonly api = inject(WidgetApi);
   private readonly bridge = inject(HostBridge);
   private readonly chat = inject(ChatSession);
+  private readonly voice = inject(VoiceClient);
+  private readonly voiceThread = inject(VoiceThread);
   private readonly injector = inject(Injector);
 
   protected readonly status = signal<WidgetStatus>('loading');
@@ -92,6 +98,11 @@ export class Widget {
     return width <= MOBILE_MAX_WIDTH && Math.abs(width - this.openFrame().width) > 2;
   });
 
+  protected readonly label = computed(() => {
+    const agent = this.agent();
+    return agent ? launcherLabel(agent.appearance.launcherLabel, agent.displayName || agent.name, agent.voice.enabled) : '';
+  });
+
   protected readonly theme = computed(() => {
     const agent = this.agent();
     return agent ? widgetTheme(agent.appearance, this.prefersDark()) : {};
@@ -115,6 +126,16 @@ export class Widget {
     destroyRef.onDestroy(() => {
       scheme.removeEventListener('change', onScheme);
       clearTimeout(this.closeTimer);
+    });
+
+    // An expired session token ends a voice conversation; get a fresh one for the next start.
+    this.voice.hooks = { sessionExpired: () => void this.api.renewToken().catch(() => undefined) };
+
+    // Voice turns join the chat thread here, not in the panel, so closing the panel loses nothing
+    // and reopening it adds nothing twice.
+    effect(() => {
+      const agent = this.agent();
+      if (agent) this.voiceThread.sync(this.voice.showTranscript() ?? agent.voice.showTranscript);
     });
 
     this.bridge.commands.pipe(takeUntilDestroyed()).subscribe((command) => {
@@ -143,6 +164,7 @@ export class Widget {
 
   protected closePanel(byUser: boolean): void {
     if (!this.open() || this.closing()) return;
+    this.voice.stop(); // closing the panel ends a voice conversation
     const restoreFocus = byUser || !!this.panel()?.containsFocus();
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.closing.set(true);

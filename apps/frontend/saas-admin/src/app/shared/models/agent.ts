@@ -46,6 +46,7 @@ export interface VoiceSettings {
   maxSessionMinutes: number;
   showTranscript: boolean;
   voiceInstructions: string | null;
+  emotionAware: boolean;
 }
 
 export interface AppearanceSettings {
@@ -62,6 +63,8 @@ export interface AppearanceSettings {
   showBranding: boolean;
   brandingText: string | null;
   orbStyle: 'aurora' | 'pulse' | 'minimal';
+  /** Up to three tap-to-ask questions shown on the widget's welcome screen. */
+  suggestedQuestions: string[];
 }
 
 export interface UpdateAgent {

@@ -26,6 +26,8 @@ export interface AppearanceSettings {
   showBranding: boolean;
   brandingText: string | null;
   orbStyle: OrbStyle;
+  /** Up to three questions offered as chips before the conversation starts. */
+  suggestedQuestions: string[];
 }
 
 export interface PublicAgentVoice {

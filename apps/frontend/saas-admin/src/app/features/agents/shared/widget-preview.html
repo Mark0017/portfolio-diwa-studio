@@ -10,36 +10,45 @@
     <div class="stage" [class.stage-left]="v.left" aria-hidden="true">
       <div class="host-lines"><i></i><i></i><i></i></div>
       <div class="panel-mock" [style.width.px]="v.width" [style.background]="v.panelBg" [style.color]="v.panelInk">
-        <div class="mock-head" [style.background]="v.primary" [style.color]="v.primaryInk">
-          <app-agent-avatar [name]="v.name" [url]="avatarUrl()" [color]="v.secondary" [size]="30" [rounded]="true" />
+        <div class="mock-head" [style.border-color]="v.line">
+          <app-agent-avatar [name]="v.name" [url]="avatarUrl()" [color]="v.secondary" [size]="28" [rounded]="true" />
           <div class="min-w-0">
             <p class="truncate text-[13px] font-semibold leading-tight">{{ v.name }}</p>
-            <p class="truncate text-[11px] leading-tight opacity-80">{{ v.subtitle }}</p>
+            <p class="truncate text-[11px] leading-tight opacity-70">{{ v.subtitle }}</p>
           </div>
-          <span class="ml-auto text-sm opacity-80"><i class="bi bi-x-lg"></i></span>
+          <span class="ml-auto text-sm opacity-70"><i class="bi bi-x-lg"></i></span>
         </div>
-        <div class="mock-body">
-          <p class="bubble bubble-agent" [style.background]="v.assistantBubble" [style.border-radius]="v.radius">{{ greetingText() }}</p>
-          <p class="bubble bubble-visitor" [style.background]="v.primary" [style.color]="v.primaryInk" [style.border-radius]="v.radius">
-            Can you tell me about pricing?
-          </p>
-          <p class="bubble bubble-agent" [style.background]="v.assistantBubble" [style.border-radius]="v.radius">
-            Of course. Plans start with a free trial.
-          </p>
+        <div class="mock-welcome">
+          <span class="mock-orb" [style.--orb-a]="v.primary" [style.--orb-b]="v.secondary">
+            <app-agent-avatar [name]="v.name" [url]="avatarUrl()" [color]="v.secondary" [size]="52" [rounded]="true" />
+          </span>
+          <p class="text-[15px] font-bold leading-tight">Hi, I'm {{ v.name }}</p>
+          <p class="text-[11px] leading-snug opacity-70">{{ v.hint }}</p>
+          @if (v.questions.length) {
+            <div class="mt-2 flex flex-col items-center gap-1.5">
+              @for (q of v.questions; track $index) {
+                <span class="chip" [style.border-color]="v.line" [style.background]="v.inputBg">{{ q }}</span>
+              }
+            </div>
+          }
         </div>
         <div class="mock-input" [style.border-color]="v.line">
           <span class="flex-1 truncate rounded-full px-3 py-1.5 text-[12px] opacity-70" [style.background]="v.inputBg">Type a message…</span>
-          <span class="grid size-7 place-items-center rounded-full" [style.background]="v.primary" [style.color]="v.primaryInk"><i class="bi bi-send-fill text-[11px]"></i></span>
+          @if (voiceEnabled()) {
+            <span class="grid size-7 place-items-center rounded-full text-white" [style.background]="v.gradient"><i class="bi bi-mic-fill text-[12px]"></i></span>
+          } @else {
+            <span class="grid size-7 place-items-center rounded-full" [style.background]="v.primary" [style.color]="v.primaryInk"><i class="bi bi-send-fill text-[11px]"></i></span>
+          }
         </div>
         @if (v.branding) {
           <p class="pb-2 text-center text-[10px] opacity-60">{{ v.branding }}</p>
         }
       </div>
-      <div class="launcher" [style.background]="v.primary" [style.color]="v.primaryInk">
-        <i class="bi bi-chat-dots-fill"></i>
-        @if (v.launcher) {
-          <span class="text-[12px] font-semibold">{{ v.launcher }}</span>
-        }
+      <div class="launcher" [class.launcher-left]="v.left">
+        <span class="launcher-pill"><span class="launcher-dot"></span>{{ v.launcher }}</span>
+        <span class="launcher-orb" [style.background]="v.gradient">
+          <app-agent-avatar [name]="v.name" [url]="avatarUrl()" [color]="v.secondary" [size]="38" [rounded]="true" />
+        </span>
       </div>
     </div>
   </figure>

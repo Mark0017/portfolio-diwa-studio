@@ -66,24 +66,12 @@
                       type="button"
                       class="pf-button pf-button--primary pf-button--sm"
                       [disabled]="opening() !== null"
-                      (click)="open(card.agent, 'chat')"
+                      (click)="open(card.agent)"
                     >
-                      <i class="bi bi-chat-dots" aria-hidden="true"></i>
-                      {{ opening() === card.agent.id + ':chat' ? 'Opening' : card.agent.ctaLabel || 'Chat' }}
+                      <i class="bi" [class.bi-mic-fill]="card.agent.voiceEnabled" [class.bi-chat-dots]="!card.agent.voiceEnabled" aria-hidden="true"></i>
+                      {{ opening() === card.agent.id ? 'Opening' : card.agent.ctaLabel || (card.agent.voiceEnabled ? 'Talk or chat' : 'Chat') }}
                       <span class="sr-only">with {{ card.agent.displayName }}</span>
                     </button>
-                    @if (card.agent.voiceEnabled) {
-                      <button
-                        type="button"
-                        class="pf-button pf-button--ghost pf-button--sm"
-                        [disabled]="opening() !== null"
-                        (click)="open(card.agent, 'voice')"
-                      >
-                        <i class="bi bi-mic" aria-hidden="true"></i>
-                        {{ opening() === card.agent.id + ':voice' ? 'Opening' : 'Talk' }}
-                        <span class="sr-only">to {{ card.agent.displayName }}</span>
-                      </button>
-                    }
                   </div>
                   @if (errors()[card.agent.id]; as message) {
                     <p class="error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{{ message }}</p>

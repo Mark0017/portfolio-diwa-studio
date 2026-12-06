@@ -9,6 +9,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { composerAction } from '../../utils/voice-chat';
 import { Icon } from '../icon/icon';
 
 const MAX_HEIGHT = 132;
@@ -38,9 +39,20 @@ const MAX_HEIGHT = 132;
         (keydown)="onKeydown($event)"
       ></textarea>
 
-      @if (sending()) {
+      @if (action() === 'stop') {
         <button type="button" class="diwa-composer__btn is-stop" aria-label="Stop the reply" title="Stop" (click)="stop.emit()">
           <app-icon name="stop" [size]="18" />
+        </button>
+      } @else if (action() === 'mic') {
+        <button
+          type="button"
+          class="diwa-composer__btn is-mic"
+          [attr.aria-label]="'Talk to ' + agentName()"
+          title="Talk"
+          [disabled]="disabled()"
+          (click)="mic.emit()"
+        >
+          <app-icon name="mic" [size]="18" />
         </button>
       } @else {
         <button
@@ -70,14 +82,27 @@ export class Composer {
   readonly disabled = input(false);
   readonly agentName = input('the assistant');
   readonly placeholder = input('Write a message…');
+  /** The agent can talk: an empty box offers the mic instead of send. */
+  readonly voiceAvailable = input(false);
+  /** A voice conversation is running. */
+  readonly voiceActive = input(false);
   readonly send = output<string>();
   readonly stop = output<void>();
+  readonly mic = output<void>();
 
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
 
   protected readonly count = computed(() => this.value().length);
   protected readonly remaining = computed(() => this.maxChars() - this.count());
   protected readonly showCounter = computed(() => this.count() >= Math.floor(this.maxChars() * 0.8));
+  protected readonly action = computed(() =>
+    composerAction({
+      sending: this.sending(),
+      hasText: !!this.value().trim(),
+      voiceAvailable: this.voiceAvailable(),
+      voiceActive: this.voiceActive(),
+    }),
+  );
   protected readonly canSend = computed(
     () => !!this.value().trim() && !this.sending() && !this.disabled() && this.remaining() >= 0,
   );

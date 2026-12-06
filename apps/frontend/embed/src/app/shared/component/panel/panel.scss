@@ -25,7 +25,10 @@
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: var(--diwa-surface);
+  background:
+    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--diwa-primary) 22%, transparent), transparent 70%),
+    radial-gradient(90% 50% at 100% 100%, color-mix(in srgb, var(--diwa-secondary) 16%, transparent), transparent 70%),
+    var(--diwa-surface);
   color: var(--diwa-fg);
   // Tight corner toward the launcher's corner: the panel grows out of it.
   border-radius: var(--r) var(--r) var(--diwa-r-panel-tail) var(--r);
@@ -61,17 +64,16 @@
   align-items: center;
   gap: 12px;
   padding: 14px 10px 14px 16px;
-  background: var(--diwa-primary);
-  color: var(--diwa-on-primary);
-  box-shadow: inset 0 -3px 0 var(--diwa-secondary);
+  border-bottom: 1px solid var(--diwa-line);
+  color: var(--diwa-fg);
 }
 
 .diwa-panel__subtitle {
   display: -webkit-box;
   overflow: hidden;
+  color: var(--diwa-muted);
   font-size: 12.5px;
   line-height: 1.35;
-  opacity: 0.86;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
@@ -83,12 +85,14 @@
   height: 40px;
   border-radius: 999px;
   object-fit: cover;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--diwa-on-primary) 30%, transparent);
+  box-shadow:
+    0 0 0 2px var(--diwa-surface),
+    0 0 0 4px color-mix(in srgb, var(--diwa-secondary) 70%, transparent);
 }
 
 .diwa-avatar--initials {
-  background: var(--diwa-secondary);
-  color: var(--diwa-on-secondary);
+  background: linear-gradient(135deg, var(--diwa-primary), var(--diwa-secondary));
+  color: var(--diwa-on-primary);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -223,6 +227,226 @@
   color: var(--diwa-fg);
 }
 
+// ---------------------------------------------------------------- welcome
+
+.diwa-welcome {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px 16px;
+  text-align: center;
+}
+
+.diwa-welcome__orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  margin-bottom: 18px;
+}
+
+.diwa-welcome__ring {
+  position: absolute;
+  inset: 22px;
+  border: 1.5px solid color-mix(in srgb, var(--diwa-secondary) 55%, transparent);
+  border-radius: 999px;
+
+  &.is-outer {
+    inset: 0;
+    border-color: color-mix(in srgb, var(--diwa-primary) 38%, transparent);
+  }
+}
+
+.diwa-welcome__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: radial-gradient(circle at 30% 25%, #2a3a63, #121a33 70%);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--diwa-secondary) 60%, transparent),
+    0 18px 40px -16px color-mix(in srgb, var(--diwa-primary) 70%, transparent);
+
+  &.is-initials {
+    background: linear-gradient(135deg, var(--diwa-primary), var(--diwa-secondary));
+    color: var(--diwa-on-primary);
+    font-size: 34px;
+    font-weight: 700;
+  }
+}
+
+// The rings breathe while a voice conversation runs, faster when the agent speaks.
+.diwa-welcome[data-voice] .diwa-welcome__ring {
+  animation: diwa-breathe 2.4s ease-in-out infinite;
+
+  &.is-outer {
+    animation-delay: 0.4s;
+  }
+}
+
+.diwa-welcome[data-voice='speaking'] .diwa-welcome__ring {
+  animation-duration: 1s;
+}
+
+.diwa-welcome__title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.diwa-welcome__hint {
+  margin-top: 6px;
+  color: var(--diwa-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.diwa-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.diwa-chip {
+  padding: 9px 18px;
+  border: 1px solid var(--diwa-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--diwa-raised) 80%, transparent);
+  color: var(--diwa-fg);
+  font-size: 14px;
+  line-height: 1.3;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--diwa-secondary) 60%, transparent);
+    background: var(--diwa-sunken);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--diwa-accent);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+// ---------------------------------------------------------------- voice
+
+.diwa-voicebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 16px;
+  border-top: 1px solid var(--diwa-line);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.diwa-voicebar__bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+
+  i {
+    width: 3px;
+    height: 6px;
+    border-radius: 2px;
+    background: linear-gradient(var(--diwa-secondary), var(--diwa-primary));
+    animation: diwa-bar 1.1s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+    &:nth-child(4) {
+      animation-delay: 0.45s;
+    }
+    &:nth-child(5) {
+      animation-delay: 0.6s;
+    }
+  }
+}
+
+.diwa-voicebar[data-state='speaking'] .diwa-voicebar__bars i {
+  animation-duration: 0.6s;
+}
+
+.diwa-voicebar[data-state='connecting'] .diwa-voicebar__bars i,
+.diwa-voicebar[data-state='processing'] .diwa-voicebar__bars i {
+  animation-duration: 1.8s;
+  opacity: 0.6;
+}
+
+.diwa-voicebar__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.diwa-voicebar__end {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--diwa-danger-bg);
+  color: var(--diwa-danger);
+  font-size: 12.5px;
+  font-weight: 700;
+
+  &:focus-visible {
+    outline: 2px solid var(--diwa-danger);
+    outline-offset: 2px;
+  }
+}
+
+.diwa-voice-issue {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 12px 8px;
+  padding: 10px 6px 10px 12px;
+  border-radius: 14px;
+  background: var(--diwa-danger-bg);
+  color: var(--diwa-danger);
+  font-size: 13px;
+}
+
+@keyframes diwa-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes diwa-bar {
+  0%,
+  100% {
+    height: 5px;
+  }
+  50% {
+    height: 18px;
+  }
+}
+
 @keyframes diwa-panel-in {
   from {
     opacity: 0;
@@ -259,7 +483,9 @@
 @media (prefers-reduced-motion: reduce) {
   .diwa-panel,
   .diwa-panel.is-closing,
-  .diwa-jump {
+  .diwa-jump,
+  .diwa-welcome__ring,
+  .diwa-voicebar__bars i {
     animation: none !important;
   }
 }

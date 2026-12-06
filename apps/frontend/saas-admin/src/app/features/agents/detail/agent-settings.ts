@@ -23,14 +23,17 @@ import {
   createDeploymentForm,
   createInstructionsForm,
   createModelForm,
+  createPersonalityForm,
   createVoiceForm,
   deploymentFromAgent,
   instructionsFromConfig,
   modelFromConfig,
+  personalityFromConfig,
   toAppearancePayload,
   toDeploymentPayload,
   toInstructionsPayload,
   toModelPayload,
+  toPersonalityPayload,
   toUpdateAgent,
   toVoicePayload,
   voiceFromSettings,
@@ -40,6 +43,7 @@ import { BasicsFields } from '../shared/basics-fields';
 import { DeploymentFields } from '../shared/deployment-fields';
 import { InstructionsFields } from '../shared/instructions-fields';
 import { ModelFields } from '../shared/model-fields';
+import { PersonalityFields } from '../shared/personality-fields';
 import { VoiceFields } from '../shared/voice-fields';
 import type { SettingsTab } from './agent-detail.routes';
 import { AgentDetailState } from './agent-detail.state';
@@ -51,7 +55,7 @@ const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink, AgentAvatar, AppearanceFields, BasicsFields, CodeBlock, DeploymentFields, ErrorState,
-    InstructionsFields, ModelFields, SaveBar, Skeleton, StatusPill, VoiceFields,
+    InstructionsFields, ModelFields, PersonalityFields, SaveBar, Skeleton, StatusPill, VoiceFields,
   ],
   host: { '(window:beforeunload)': 'beforeUnload($event)' },
   templateUrl: './agent-settings.html',
@@ -63,9 +67,12 @@ export class AgentSettings {
   protected readonly detail = inject(AgentDetailState);
   protected readonly catalogStore = inject(ModelCatalogStore);
   protected readonly tab = inject(ActivatedRoute).snapshot.data['tab'] as SettingsTab;
+  /** Tabs that render model or voice options from the server's catalog. */
+  protected readonly needsCatalog = this.tab === 'model' || this.tab === 'voice' || this.tab === 'personality';
 
   protected readonly forms = {
     basics: createBasicsForm(),
+    personality: createPersonalityForm(),
     instructions: createInstructionsForm(),
     model: createModelForm(),
     voice: createVoiceForm(),
@@ -97,7 +104,7 @@ export class AgentSettings {
   });
 
   constructor() {
-    if (this.tab === 'model' || this.tab === 'voice') this.catalogStore.ensure();
+    if (this.needsCatalog) this.catalogStore.ensure();
     if (this.tab === 'basics') {
       this.api.categories().pipe(takeUntilDestroyed()).subscribe({
         next: (categories) => this.categories.set(categories),
@@ -185,6 +192,7 @@ export class AgentSettings {
     const { config, deployment } = agent;
     switch (this.tab) {
       case 'basics': this.forms.basics.reset(basicsFromAgent(agent)); break;
+      case 'personality': this.forms.personality.reset(personalityFromConfig(config)); break;
       case 'instructions': this.forms.instructions.reset(instructionsFromConfig(config)); break;
       case 'model': this.forms.model.reset(modelFromConfig(config)); break;
       case 'voice': this.forms.voice.reset(voiceFromSettings(config.voice)); break;
@@ -198,6 +206,8 @@ export class AgentSettings {
     switch (this.tab) {
       case 'basics':
         return this.api.update(id, toUpdateAgent(this.forms.basics.getRawValue()));
+      case 'personality':
+        return this.api.updateConfig(id, toPersonalityPayload(this.forms.personality.getRawValue()));
       case 'instructions':
         return this.api.updateConfig(id, toInstructionsPayload(this.forms.instructions.getRawValue()));
       case 'model':

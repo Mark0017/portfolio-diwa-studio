@@ -34,6 +34,7 @@ export class VoiceSettingsDto {
   @IsOptional() @IsInt() @Min(1) @Max(15) maxSessionMinutes?: number;
   @IsOptional() @IsBoolean() showTranscript?: boolean;
   @IsOptional() @IsString() @MaxLength(2000) voiceInstructions?: string | null;
+  @IsOptional() @IsBoolean() emotionAware?: boolean;
 }
 
 export class AppearanceSettingsDto {
@@ -50,6 +51,8 @@ export class AppearanceSettingsDto {
   @IsOptional() @IsBoolean() showBranding?: boolean;
   @IsOptional() @IsString() @MaxLength(60) brandingText?: string | null;
   @IsOptional() @IsIn(['aurora', 'pulse', 'minimal']) orbStyle?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(3) @IsString({ each: true }) @MaxLength(80, { each: true })
+  suggestedQuestions?: string[];
 }
 
 export class DeploymentSettingsDto {
