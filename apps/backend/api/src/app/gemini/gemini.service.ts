@@ -71,8 +71,12 @@ export class GeminiService {
     return !!this.config.geminiApiKey;
   }
 
+  /**
+   * Pinned to v1beta: the Live (voice) endpoint exists only on v1beta/v1alpha, and the SDK's
+   * default, v1, refuses it with HTTP 404 and also hides the Live models from models.list.
+   */
   private ai(): GoogleGenAI {
-    this.client ??= new GoogleGenAI({ apiKey: this.config.requireGemini() });
+    this.client ??= new GoogleGenAI({ apiKey: this.config.requireGemini(), httpOptions: { apiVersion: 'v1beta' } });
     return this.client;
   }
 

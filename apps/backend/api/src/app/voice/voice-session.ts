@@ -4,6 +4,7 @@ import {
   EndSensitivity,
   Modality,
   StartSensitivity,
+  type AudioTranscriptionConfig,
   type LiveConnectConfig,
   type LiveServerMessage,
   type Session,
@@ -61,6 +62,28 @@ function priorConversation(history: Array<{ role: string; content: string }>): s
     'Conversation so far (typed or spoken earlier in this same conversation). Continue from here; do not greet the visitor again:',
     ...lines,
   ].join('\n');
+}
+
+/**
+ * What the voice model is asked to say first, so the agent opens the conversation: the owner's
+ * greeting (or a short self-introduction) in a new conversation, or a brief "go ahead" when the
+ * visitor switches to voice in the middle of one.
+ */
+export function openingCue(greeting: string | null | undefined, continuing: boolean): string {
+  if (continuing) {
+    return '(The visitor just switched to voice in the middle of this conversation. In one short sentence, tell them you are listening and invite them to go on. Do not greet them again or repeat earlier answers.)';
+  }
+  const text = greeting?.trim();
+  return text
+    ? `(The visitor has just connected. Greet them now in one or two short sentences, along the lines of: "${text}")`
+    : '(The visitor has just connected. Greet them warmly in one or two short sentences: say who you are and ask how you can help.)';
+}
+
+/** Hints for the visitor's speech recognition: the agent's names, and its language when set. */
+export function transcriptionHints(agent: RuntimeAgent): AudioTranscriptionConfig {
+  const names = [agent.name, agent.config.appearance.displayName].map((n) => n?.trim()).filter((n): n is string => !!n);
+  const languageCode = agent.config.voice.languageCode;
+  return { customVocabulary: [...new Set(names)], ...(languageCode ? { languageCodes: [languageCode] } : {}) };
 }
 
 /**
@@ -138,7 +161,7 @@ export class VoiceSession {
         ...(voice.languageCode && liveModel.supportsLanguageCode ? { languageCode: voice.languageCode } : {}),
       },
       ...(nativeEmotionAware(voice, liveModel) ? { enableAffectiveDialog: true } : {}),
-      inputAudioTranscription: {},
+      inputAudioTranscription: transcriptionHints(agent),
       outputAudioTranscription: {},
       realtimeInputConfig: {
         automaticActivityDetection: {
@@ -201,15 +224,10 @@ export class VoiceSession {
       showTranscript: voice.showTranscript,
     });
 
-    const greeting = voice.greetingText || agent.config.greetingMessage;
-    if (voice.speakGreeting && greeting && !prior) {
+    // The agent talks first: a greeting in a new conversation, a short "go ahead" in an ongoing one.
+    if (voice.speakGreeting) {
       this.live.sendClientContent({
-        turns: [
-          {
-            role: 'user',
-            parts: [{ text: `(The visitor has just connected. Greet them now in one or two short sentences, along the lines of: "${greeting}")` }],
-          },
-        ],
+        turns: [{ role: 'user', parts: [{ text: openingCue(voice.greetingText || agent.config.greetingMessage, !!prior) }] }],
         turnComplete: true,
       });
     }

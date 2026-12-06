@@ -11,6 +11,10 @@
     <div class="relative shrink-0">
       @if (agent().avatarUrl && avatarOk()) {
         <img class="diwa-avatar" [src]="agent().avatarUrl" alt="" width="40" height="40" (error)="avatarOk.set(false)" />
+      } @else if (logoOk()) {
+        <span class="diwa-avatar diwa-avatar--logo" aria-hidden="true">
+          <img src="images/diwa-mark.png" alt="" width="29" height="29" (error)="logoOk.set(false)" />
+        </span>
       } @else {
         <span class="diwa-avatar diwa-avatar--initials" aria-hidden="true">{{ initials() }}</span>
       }
@@ -67,6 +71,10 @@
               <span class="diwa-welcome__ring is-outer"></span>
               @if (agent().avatarUrl && avatarOk()) {
                 <img class="diwa-welcome__face" [src]="agent().avatarUrl" alt="" width="112" height="112" (error)="avatarOk.set(false)" />
+              } @else if (logoOk()) {
+                <span class="diwa-welcome__face is-logo">
+                  <img src="images/diwa-mark-large.png" alt="" width="78" height="78" (error)="logoOk.set(false)" />
+                </span>
               } @else {
                 <span class="diwa-welcome__face is-initials">{{ initials() }}</span>
               }

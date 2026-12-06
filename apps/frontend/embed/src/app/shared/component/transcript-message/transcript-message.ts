@@ -13,7 +13,7 @@ import { Icon } from '../icon/icon';
     @let m = message();
     @if (m.role === 'user') {
       <div class="flex justify-end pl-10">
-        <p class="diwa-bubble diwa-bubble--user whitespace-pre-wrap">{{ m.text }}</p>
+        <p class="diwa-bubble diwa-bubble--user whitespace-pre-wrap" [class.is-live]="m.preview">{{ m.text }}</p>
       </div>
     } @else {
       <div class="group flex flex-col items-start pr-8">

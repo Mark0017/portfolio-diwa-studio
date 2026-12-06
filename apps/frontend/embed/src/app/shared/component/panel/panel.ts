@@ -18,6 +18,7 @@ import { WidgetApi } from '../../../services/widget-api/widget-api';
 import type { PublicAgent } from '../../models/interface/agent.interface';
 import type { ChatMessage } from '../../models/interface/chat.interface';
 import type { VoiceState } from '../../models/interface/voice.interface';
+import { withCaption } from '../../utils/voice-chat';
 import { Composer } from '../composer/composer';
 import { Icon } from '../icon/icon';
 import { StatusIndicator } from '../status-indicator/status-indicator';
@@ -62,6 +63,8 @@ export class Panel {
   private readonly composer = viewChild(Composer);
 
   protected readonly avatarOk = signal(true);
+  /** The DIWA logo stands in for a missing avatar; initials only if it fails to load. */
+  protected readonly logoOk = signal(true);
   protected readonly showJump = signal(false);
   private stick = true;
   private ignoreScrollUntil = 0;
@@ -85,13 +88,17 @@ export class Panel {
   });
   /** Show spoken words in the thread unless the agent turned transcripts off. */
   private readonly showVoiceText = computed(() => this.voice.showTranscript() ?? this.agent().voice.showTranscript);
-  /** Spoken turns still in progress, shown after the thread until they are committed. */
+  /**
+   * Spoken turns still in progress, shown after the thread until they are committed, then the
+   * visitor's live caption while they are talking.
+   */
   protected readonly liveTurns = computed<ChatMessage[]>(() => {
     if (!this.showVoiceText()) return [];
-    return this.voice
+    const turns = this.voice
       .transcript()
       .filter((e) => !e.final && e.text.trim())
       .map((e) => ({ id: `live-${e.id}`, role: e.role, text: e.text, status: 'streaming' as const, createdAt: 0, voice: true }));
+    return withCaption(turns, this.voice.caption());
   });
   protected readonly suggestions = computed(() => this.agent().appearance.suggestedQuestions ?? []);
   protected readonly showWelcome = computed(() => !this.chat.messages().length && !this.liveTurns().length);
@@ -181,11 +188,12 @@ export class Panel {
   /** Starts a voice conversation. Runs inside the click handler so the browser lets audio play. */
   protected startVoice(): void {
     this.stick = true;
-    // Voice continues the chat's conversation; the server greets only a brand-new one.
+    // Voice continues the chat's conversation. The agent speaks first: a greeting in a new
+    // conversation, a short "go ahead" in an ongoing one.
     const conversationId = this.chat.activeConversationId() ?? undefined;
     this.voice.start({
       auth: async () => ({ token: await this.api.voiceToken(), conversationId }),
-      expectGreeting: this.agent().voice.speakGreeting && !conversationId,
+      expectGreeting: this.agent().voice.speakGreeting,
     });
   }
 

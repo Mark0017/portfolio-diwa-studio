@@ -1,5 +1,20 @@
 import type { TranscriptEntry } from '../models/interface/voice.interface';
-import { composerAction, launcherLabel, tokenExpiry, turnsToCommit } from './voice-chat';
+import type { ChatMessage } from '../models/interface/chat.interface';
+import { composerAction, launcherLabel, tokenExpiry, turnsToCommit, withCaption } from './voice-chat';
+
+describe('withCaption', () => {
+  const turn: ChatMessage = { id: 'live-1', role: 'assistant', text: 'Hi!', status: 'streaming', createdAt: 0, voice: true };
+
+  it('leaves the live turns alone when nothing is being heard', () => {
+    expect(withCaption([turn], '')).toEqual([turn]);
+  });
+
+  it("adds the visitor's live caption as a provisional bubble after the live turns", () => {
+    const result = withCaption([turn], 'can you tell me');
+    expect(result).toHaveLength(2);
+    expect(result[1]).toMatchObject({ role: 'user', text: 'can you tell me', voice: true, preview: true });
+  });
+});
 
 const entry = (id: number, text: string, final: boolean): TranscriptEntry => ({
   id,

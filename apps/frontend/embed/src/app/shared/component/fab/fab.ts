@@ -31,7 +31,10 @@ export class Fab {
   readonly label = input<string | null>(null);
   readonly side = input<'left' | 'right'>('right');
   readonly unread = input(false);
-  /** The agent can talk: the face shows a mic when there is no avatar. */
+  /**
+   * The agent can talk. The face shows the agent's avatar, else the DIWA logo; this picks the
+   * mic or chat icon only if the logo fails to load.
+   */
   readonly voice = input(false);
   /** Play the one-time attention nudge. */
   readonly attention = input(false);
@@ -41,6 +44,7 @@ export class Fab {
 
   private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');
   protected readonly avatarOk = signal(true);
+  protected readonly logoOk = signal(true);
   protected readonly nudging = signal(false);
   protected readonly ariaLabel = computed(
     () => `${this.voice() ? 'Talk or chat with' : 'Open chat with'} ${this.name()}${this.unread() ? ' (new reply)' : ''}`,
