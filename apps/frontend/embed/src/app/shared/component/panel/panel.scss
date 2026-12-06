@@ -90,6 +90,17 @@
     0 0 0 4px color-mix(in srgb, var(--diwa-secondary) 70%, transparent);
 }
 
+// The DIWA logo on the launcher's dark face, inset so the circle never clips it.
+.diwa-avatar--logo {
+  background: radial-gradient(circle at 30% 25%, #2a3a63, #121a33 70%);
+
+  img {
+    width: 72%;
+    height: 72%;
+    object-fit: contain;
+  }
+}
+
 .diwa-avatar--initials {
   background: linear-gradient(135deg, var(--diwa-primary), var(--diwa-secondary));
   color: var(--diwa-on-primary);
@@ -278,6 +289,13 @@
     color: var(--diwa-on-primary);
     font-size: 34px;
     font-weight: 700;
+  }
+
+  // Keeps the dark face from the base style and insets the DIWA logo.
+  &.is-logo img {
+    width: 70%;
+    height: 70%;
+    object-fit: contain;
   }
 }
 

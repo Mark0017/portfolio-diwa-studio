@@ -18,6 +18,8 @@
     <span class="diwa-fab__face">
       @if (avatarUrl() && avatarOk()) {
         <img [src]="avatarUrl()" alt="" width="52" height="52" (error)="avatarOk.set(false)" />
+      } @else if (logoOk()) {
+        <img class="diwa-fab__logo" src="images/diwa-mark.png" alt="" width="42" height="42" (error)="logoOk.set(false)" />
       } @else {
         <app-icon [name]="voice() ? 'mic' : 'chat'" [size]="24" />
       }

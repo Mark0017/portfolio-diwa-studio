@@ -62,6 +62,8 @@ export class Panel {
   private readonly composer = viewChild(Composer);
 
   protected readonly avatarOk = signal(true);
+  /** The DIWA logo stands in for a missing avatar; initials only if it fails to load. */
+  protected readonly logoOk = signal(true);
   protected readonly showJump = signal(false);
   private stick = true;
   private ignoreScrollUntil = 0;

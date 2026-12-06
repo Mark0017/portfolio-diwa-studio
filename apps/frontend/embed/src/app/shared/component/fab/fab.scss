@@ -82,6 +82,13 @@
     height: 100%;
     object-fit: cover;
   }
+
+  // The DIWA mark, shown when the agent has no avatar: inset so the circle never clips it.
+  .diwa-fab__logo {
+    width: 72%;
+    height: 72%;
+    object-fit: contain;
+  }
 }
 
 .diwa-fab__label {
