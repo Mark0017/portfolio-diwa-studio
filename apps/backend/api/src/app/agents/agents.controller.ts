@@ -18,6 +18,7 @@ import { OwnerGuard } from '../auth/owner.guard';
 import { GeminiService } from '../gemini/gemini.service';
 import { PREBUILT_VOICES, VOICE_LANGUAGES } from '../gemini/model-registry';
 import { AgentsService } from './agents.service';
+import { CHAT_PROVIDERS, ModelKeyDto, ModelKeysService } from './model-keys.service';
 import {
   CreateAgentDto,
   ListAgentsQueryDto,
@@ -33,6 +34,7 @@ export class AgentsController {
   constructor(
     private readonly agents: AgentsService,
     private readonly gemini: GeminiService,
+    private readonly modelKeys: ModelKeysService,
   ) {}
 
   /** Model and voice options for the configuration forms (validated server-side on save). */
@@ -48,6 +50,7 @@ export class AgentsController {
       voices: PREBUILT_VOICES,
       languages: VOICE_LANGUAGES,
       geminiConfigured: this.gemini.isConfigured,
+      chatProviders: CHAT_PROVIDERS,
     };
   }
 
@@ -79,6 +82,13 @@ export class AgentsController {
   @Patch('agents/:id/config')
   updateConfig(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateConfigDto) {
     return this.agents.updateConfig(id, dto);
+  }
+
+  @Patch('agents/:id/model-key')
+  async modelKey(@Param('id', ParseUUIDPipe) id: string, @Body() body: ModelKeyDto) {
+    const agent = await this.agents.require(id);
+    await this.modelKeys.save(agent.id, body);
+    return this.agents.getDetail(agent.id);
   }
 
   @Patch('agents/:id/deployment')

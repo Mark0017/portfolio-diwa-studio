@@ -4,7 +4,7 @@ One Nx monorepo containing:
 
 | App | Path | Dev URL | What it is |
 | --- | --- | --- | --- |
-| `api` | `apps/backend/api` | http://localhost:3000/api | NestJS backend: auth, agents, knowledge, Gemini text + voice, analytics |
+| `api` | `apps/backend/api` | http://localhost:3000/api | NestJS backend: auth, agents, knowledge, chat and voice, analytics |
 | `portfolio-site` | `apps/frontend/portfolio-site` | http://localhost:4200 | Public personal portfolio with a native AI assistant and an "AI Solutions" showcase |
 | `saas-admin` | `apps/frontend/saas-admin` | http://localhost:4300 | Private owner control panel: create, configure, test and deploy agents |
 | `embed` | `apps/frontend/embed` | http://localhost:4400 | Embeddable chat widget + `embed-loader.js` |
@@ -68,17 +68,20 @@ Fill in at least `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_
 `GEMINI_API_KEY` and `EMBED_SESSION_SECRET`. Every variable is documented in
 [apps/backend/api/.env.example](apps/backend/api/.env.example).
 
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are optional. They turn on Gmail, Google Calendar and
+Google Sheets: see [Connecting Google](#connecting-google).
+
 ## 4. Database
 
 ```bash
 npm run db:migrate        # = nx run api:prisma-migrate-deploy
 ```
 
-This applies `prisma/migrations/20261205000000_init`, which:
+This applies everything in `prisma/migrations` that is still pending. The first one, `20261205000000_init`:
 
 - enables the `vector` extension (pgvector) for knowledge search;
 - creates the tables (`agents`, `agent_configurations`, `agent_deployments`,
-  `agent_knowledge_sources`, `knowledge_chunks`, `conversations`, `conversation_messages`,
+  `agent_knowledge_sources`, `agent_integrations`, `agent_model_keys`, `google_accounts`, `knowledge_chunks`, `conversations`, `conversation_messages`,
   `usage_logs`, `activity_logs`, `contact_messages`, `admin_profiles`);
 - adds an HNSW index for vector search;
 - **enables Row Level Security on every table and revokes access for the `anon` and
@@ -131,17 +134,40 @@ npx nx serve embed-orb
 
 ## 7. Using the platform
 
-1. **Create an agent** in the admin (Agents → New agent). Templates only prefill the form.
-2. **Instructions / Model / Voice / Appearance** — each tab saves through its own endpoint.
-   Models are restricted to the backend's allow-list; the picker shows whether your API key
-   can currently see each model.
-3. **Knowledge** — add text, FAQs, URLs or files (PDF, DOCX, TXT, MD, CSV, JSON, HTML,
-   up to 10 MB). Files are extracted, chunked and embedded in the background; the status
-   moves Pending → Processing → Ready (or Failed with a reason). Knowledge belongs to one
-   agent only and is never shared between agents.
-4. **Playground** — chat with the real runtime (works for inactive agents too) and test voice
-   through the actual orb app.
-5. **Deployment** — activate the agent, make it public, enable targets:
+Choose **Agents → New agent**. Enter the basics, personality, instructions and knowledge.
+Documents and integrations are optional. The agent starts private and inactive.
+
+The agent opens on **Overview**. The ten tabs let you manage that agent independently.
+
+| Tab | What you can do |
+| --- | --- |
+| Overview | Check activity, knowledge readiness and where the agent is live. |
+| Basics | Edit identity, language, contact details, avatar and appearance. |
+| Personality | Set the tone, audience and response style. |
+| Instructions | Set the main instructions, rules and fallback. Add or edit knowledge as text, FAQs and web pages. |
+| Documents | Upload text-based PDF, Word (.docx), Excel (.xlsx), TXT, Markdown, CSV, JSON or HTML files. Each file can be up to 10 MB. Check processing, retry failed files and remove outdated material. |
+| Conversations | Review this agent's chats, voice transcripts and integration actions. |
+| Usage | Review monthly totals, input and output tokens, daily activity and individual requests. Choose 7, 30 or 90 days in Manila time and download daily totals as CSV. Includes tests. |
+| Integrations | Connect Google Calendar, Gmail and Google Sheets with your Google sign-in, or a custom webhook, n8n, Slack, Notion, GitHub, Jira or HubSpot with their own key. Give the agent directions for when to use each one. |
+| Security | Review recent public activity and limits. Manage publishing, allowed websites and installation. |
+| AI models | Choose the default Gemini models and voice or connect your own provider account. |
+
+**Try it** runs the last saved settings even when the agent is inactive. Chat, voice and
+connected actions use real services. On smaller screens, choose **Show test chat**.
+
+**Provider accounts.** Chat uses the server's Gemini key by default. Under **AI models**,
+select **Use my own key** to use OpenAI or Claude for chat, or a Google key for Gemini Live
+voice. Saving checks the selection and key format. Send a test message or start a test call
+to confirm access. **Use default** removes the saved key for that channel. Duplicating an
+agent leaves out its model keys. Keep `EMBED_SESSION_SECRET` stable to decrypt saved keys.
+
+**Knowledge.** Convert older .doc and .xls files to .docx and .xlsx first. Scanned pages
+need a text layer. Ready sources supply relevant excerpts to the agent. The server uses
+Gemini for embeddings when configured, even with a custom chat provider. Only add information
+you are comfortable sharing with the provider and the agent's audience.
+
+To publish, activate the agent, open **Security**, make it public and enable the desired targets.
+
    - *Portfolio*: shows the agent on the portfolio's AI Solutions section; mark one agent
      as **featured** to power the hero assistant.
    - *Embed* / *Embed Orb*: add the websites allowed to use it (`example.com`,
@@ -152,6 +178,59 @@ npx nx serve embed-orb
            data-agent-id="AGENT_ID"
            data-api-url="https://api.your-domain.com/api" defer></script>
    ```
+
+### Connecting Google
+
+You sign in with Google once. All your agents can then use the same account.
+
+| App | What the agent can do | Who can use it |
+| --- | --- | --- |
+| Google Calendar | Find your free times and book a meeting. It checks the time again just before booking. | You and your visitors |
+| Gmail | Search, read and summarize your email. It cannot send, delete or change anything. | Only you, in **Try it** |
+| Google Sheets | Add expenses, list recent ones, and total them by category or month. | Only you, in **Try it** |
+
+**Set up Google (once).** In the [Google Cloud console](https://console.cloud.google.com/):
+
+1. Create a project, then enable the **Gmail API**, **Google Calendar API** and **Google Sheets API**.
+2. Set up the OAuth consent screen (**Google Auth Platform**) and choose **Personal** as the user type.
+   In this mode only the Google account that creates the client can connect, and Google does not have
+   to review the app. The user type cannot be changed later.
+3. With the account whose calendar and email you want to use, create an OAuth client of the type
+   **Web application**. Under **Authorized redirect URIs** add exactly:
+
+   ```
+   http://localhost:3000/api/admin/google/callback
+   ```
+
+4. Put the client's ID and secret in `apps/backend/api/.env` as `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`. Run `npm run db:migrate`, then restart the API.
+
+Without these two values the Google cards say **Setup needed**. Everything else keeps working.
+
+**Connect.** Open an agent's **Integrations** tab, choose **Add an integration**, pick a Google app and
+click **Connect Google**. Google asks only for what that app needs, and then brings you back to the same
+tab. Google Sheets can create an expense sheet for you, or use one you have. For one you have, the first
+row needs the headings Date, Amount and Category (Note is optional), and Google asks you to allow access
+to all your sheets, because it offers nothing narrower for this.
+
+Good to know:
+
+- **Another Google account** gets an error on Google's own page, which does not lead back here. Return to
+  the Integrations tab and choose the account that created the client.
+- **Bookings** get a Google Meet link, and are confirmed in the chat only, where the agent gives the visitor the link. Google sends no email, and the visitor is not added as a
+  guest. Their name and reason are in the event in your calendar, with an email address or phone
+  number only if they offer one.
+- **"Reconnect Google"** appears when Google ends the access, for example after you change your Google
+  password, remove the app's access, or do not use it for six months.
+- **Keep the email agent separate.** An email can contain text that tries to give the agent orders. The
+  agent is told to treat it as information only, but do not add apps that send data elsewhere, such as
+  Slack or a webhook, to an agent that reads your email.
+- **Use a paid Gemini key for email and expenses.** On the unpaid quota, Google's
+  [terms](https://ai.google.dev/gemini-api/terms) allow people to review what is sent, and ask you not to
+  send personal information.
+- The time zone chosen for the calendar is also the agent's own. Without a calendar it is Asia/Manila.
+
+To use Google on your live site, see [Deploying](#10-deploying).
 
 ## 8. Security model (summary)
 
@@ -170,6 +249,15 @@ npx nx serve embed-orb
 - **Prompt isolation**: each request builds the system instruction from that agent's own
   configuration and knowledge only. Visitor messages are never merged into instructions,
   and retrieved knowledge is marked as data, not instructions.
+- **Integration keys** are encrypted in the database (AES-256-GCM, with a key derived from
+  `EMBED_SESSION_SECRET`) and never sent back to the browser. If you change that secret, enter the
+  keys again. Calls only go to public HTTPS addresses, each integration stops after 60 uses in an
+  hour, and visitors cannot choose where anything is sent.
+- **Google access**: the sign-in runs on the server, and Google's redirect is accepted only with a signed
+  value that expires after 10 minutes and works once. The token is encrypted like the integration keys and
+  never sent to the browser or logged. Gmail and expense tools are given to the model only in the owner's
+  **Try it** chat and voice; the widget, orb and portfolio never receive them, whatever a visitor asks.
+  Visitors can see free times, never the events behind the busy ones.
 - **URL ingestion** blocks private, loopback and link-local addresses on every redirect hop.
 - Origin checks stop *other websites* from embedding an agent in a browser. They cannot stop
   someone calling the API directly with a forged `Origin` from a script; rate limits and caps
@@ -201,6 +289,18 @@ Set the production environment variables on the host (`NODE_ENV=production` make
 proxy, and update `PUBLIC_API_URL`, `EMBED_APP_URL`, `EMBED_ORB_APP_URL`,
 `ADMIN_APP_ORIGINS` and `PORTFOLIO_ORIGINS` to your real domains. Run
 `npm run db:migrate` against production before starting a new version.
+
+For Google apps, also:
+
+1. Open your OAuth client in the Google Cloud console and add the live address under **Authorized redirect
+   URIs**, next to the local one. It is `PUBLIC_API_URL` followed by `/admin/google/callback`, for example
+   `https://api.your-domain.com/api/admin/google/callback`. Google requires HTTPS here.
+2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_API_URL` on the host. The admin app's address
+   has to be in `ADMIN_APP_ORIGINS`, or Google sign-in cannot return to it.
+3. If the live site has its own database or `EMBED_SESSION_SECRET`, connect Google again in the live admin app.
+
+Run a single API process. The one-time sign-in value and the lock that prevents double bookings are kept in
+its memory.
 
 **Front-ends** — static hosting (Netlify, Vercel, Cloudflare Pages, S3 + CDN, …) with an SPA
 fallback to `index.html`. Before building, edit each app's

@@ -1,16 +1,29 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   ApiError,
+  FunctionCallingConfigMode,
   GoogleGenAI,
   ThinkingLevel,
   type Content,
+  type FunctionCall,
+  type FunctionDeclaration,
   type GenerateContentConfig,
+  type GenerateContentResponse,
   type LiveConnectConfig,
   type LiveServerMessage,
+  type Part,
   type Session,
 } from '@google/genai';
 import { AppConfigService } from '../config/app-config.service';
-import { buildModelRegistry, type ModelInfo, type ModelRegistry } from './model-registry';
+import { buildModelRegistry, FALLBACK_TEXT_MODELS, type ModelInfo, type ModelRegistry } from './model-registry';
+
+/** How long a model that is out of quota or overloaded is skipped before it is tried again. */
+const RETRY_AFTER_MS = 60_000;
+/**
+ * A model that has not started answering by now counts as overloaded. Healthy replies at the
+ * highest thinking level took up to 18 s to start (measured 2026-12-24).
+ */
+const START_TIMEOUT_MS = 25_000;
 
 export interface GenerateTextParams {
   model: string;
@@ -19,6 +32,10 @@ export interface GenerateTextParams {
   thinkingLevel?: string | null;
   temperature?: number | null;
   maxOutputTokens?: number | null;
+  /** Functions the model may ask to have called (see the `calls` event). */
+  tools?: FunctionDeclaration[];
+  /** False makes the model answer in words. The tools stay declared, as earlier calls refer to them. */
+  allowCalls?: boolean;
   signal?: AbortSignal;
 }
 
@@ -28,7 +45,16 @@ export interface TextUsage {
   totalTokens: number;
 }
 
-export type TextStreamEvent = { type: 'delta'; text: string } | { type: 'usage'; usage: TextUsage };
+/**
+ * `model` names the model that is answering: not always the requested one (see generateTextStream).
+ * `calls` asks for functions to be called. To continue, add `content` to the conversation exactly as
+ * it is (it carries signatures Gemini checks), then the results.
+ */
+export type TextStreamEvent =
+  | { type: 'model'; model: string }
+  | { type: 'delta'; text: string }
+  | { type: 'calls'; calls: FunctionCall[]; content: Content }
+  | { type: 'usage'; usage: TextUsage };
 
 export interface LiveSessionHandlers {
   onMessage: (message: LiveServerMessage) => void;
@@ -56,6 +82,8 @@ export class GeminiService {
   private readonly logger = new Logger(GeminiService.name);
   private client?: GoogleGenAI;
   private availableCache?: { at: number; ids: Set<string> };
+  /** Text models that are out of quota or overloaded, and when to try each again. */
+  private readonly skipUntil = new Map<string, number>();
   readonly registry: ModelRegistry;
 
   constructor(private readonly config: AppConfigService) {
@@ -146,41 +174,88 @@ export class GeminiService {
     if (level && model.thinkingLevels.includes(level as never)) {
       config.thinkingConfig = { thinkingLevel: level };
     }
+    if (params.tools?.length) {
+      config.tools = [{ functionDeclarations: params.tools }];
+      if (params.allowCalls === false) {
+        config.toolConfig = { functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } };
+      }
+    }
     if (params.signal) config.abortSignal = params.signal;
     return config;
   }
 
-  /** Streams a reply. Yields text deltas, then one usage event. */
+  /**
+   * Streams a reply: the model answering, its text deltas, any function calls, then one usage event. When the agent's
+   * model is out of quota or overloaded, the next model in FALLBACK_TEXT_MODELS answers instead.
+   */
   async *generateTextStream(params: GenerateTextParams): AsyncGenerator<TextStreamEvent> {
-    const model = this.resolveTextModel(params.model);
-    let stream: AsyncGenerator<{ text?: string; usageMetadata?: Record<string, number | undefined> }>;
+    const own = this.resolveTextModel(params.model);
+    const models = this.textModelsToTry(own);
+    for (const [i, model] of models.entries()) {
+      const next = models[i + 1];
+      let answered = false;
+      try {
+        for await (const event of this.streamFrom(model, params, !!next)) {
+          answered ||= event.type === 'delta';
+          yield event;
+        }
+        return;
+      } catch (error) {
+        const problem = capacityProblem(error);
+        if (problem) this.skipUntil.set(model.id, Date.now() + RETRY_AFTER_MS);
+        // A stand-in model that refuses for any other reason (such as being retired) is passed over too.
+        const passOver = !!problem || (model !== own && error instanceof ApiError);
+        if (!passOver || !next || answered) throw this.describe(error);
+        this.logger.warn(`${model.id} ${problem ?? 'is unavailable'}; switching to ${next.id}.`);
+      }
+    }
+  }
+
+  /** The agent's model, then its stand-ins, without those that failed in the last minute. */
+  private textModelsToTry(own: ModelInfo): ModelInfo[] {
+    const standIns = FALLBACK_TEXT_MODELS.map((id) => this.findTextModel(id)).filter((m): m is ModelInfo => !!m && m !== own);
+    const all = [own, ...standIns];
+    const ready = all.filter((m) => (this.skipUntil.get(m.id) ?? 0) <= Date.now());
+    return ready.length ? ready : all;
+  }
+
+  /** One model's reply. `limitStart` gives up on a model that does not start answering in time. */
+  private async *streamFrom(model: ModelInfo, params: GenerateTextParams, limitStart: boolean): AsyncGenerator<TextStreamEvent> {
+    const stalled = new AbortController();
+    const timer = limitStart ? setTimeout(() => stalled.abort(), START_TIMEOUT_MS) : undefined;
+    const signal = params.signal ? AbortSignal.any([params.signal, stalled.signal]) : stalled.signal;
+    let stream: AsyncGenerator<GenerateContentResponse>;
     try {
-      stream = (await this.ai().models.generateContentStream({
+      stream = await this.ai().models.generateContentStream({
         model: model.id,
         contents: params.contents,
-        config: this.buildTextConfig(params, model),
-      })) as never;
+        config: this.buildTextConfig({ ...params, signal }, model),
+      });
     } catch (error) {
-      throw this.describe(error);
+      throw stalled.signal.aborted && !params.signal?.aborted ? new ModelStalledError() : error;
+    } finally {
+      clearTimeout(timer);
     }
+    yield { type: 'model', model: model.id };
 
     let usage: TextUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
-    try {
-      for await (const chunk of stream) {
-        const text = chunk.text;
-        if (text) yield { type: 'delta', text };
-        const meta = chunk.usageMetadata;
-        if (meta) {
-          usage = {
-            inputTokens: meta['promptTokenCount'] ?? 0,
-            outputTokens: (meta['responseTokenCount'] ?? 0) + (meta['thoughtsTokenCount'] ?? 0),
-            totalTokens: meta['totalTokenCount'] ?? 0,
-          };
-        }
+    const parts: Part[] = [];
+    for await (const chunk of stream) {
+      const received = chunk.candidates?.[0]?.content?.parts ?? [];
+      parts.push(...received);
+      const text = received.map((part) => (part.thought ? '' : (part.text ?? ''))).join('');
+      if (text) yield { type: 'delta', text };
+      const meta = chunk.usageMetadata;
+      if (meta) {
+        const inputTokens = (meta.promptTokenCount ?? 0) + (meta.toolUsePromptTokenCount ?? 0);
+        const outputTokens = (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0);
+        usage = {
+          inputTokens, outputTokens, totalTokens: meta.totalTokenCount ?? inputTokens + outputTokens,
+        };
       }
-    } catch (error) {
-      throw this.describe(error);
     }
+    const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []));
+    if (calls.length) yield { type: 'calls', calls, content: { role: 'model', parts } };
     yield { type: 'usage', usage };
   }
 
@@ -215,18 +290,20 @@ export class GeminiService {
   // ------------------------------------------------------------------ live
 
   /** Opens a Live API session. Audio in: PCM16 16 kHz. Audio out: PCM16 24 kHz. */
-  async connectLive(model: string, config: LiveConnectConfig, handlers: LiveSessionHandlers): Promise<Session> {
+  async connectLive(model: string, config: LiveConnectConfig, handlers: LiveSessionHandlers, apiKey?: string): Promise<Session> {
     try {
-      return await this.ai().live.connect({
+      const client = apiKey ? new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } }) : this.ai();
+      return await client.live.connect({
         model,
         config,
         callbacks: {
           onmessage: handlers.onMessage,
-          onerror: (e: ErrorEvent) => handlers.onError(e?.message || 'Live API connection error'),
+          onerror: (e: ErrorEvent) => handlers.onError(apiKey ? 'Live API connection error' : e?.message || 'Live API connection error'),
           onclose: (e: CloseEvent) => handlers.onClose(e?.reason || 'closed'),
         },
       });
     } catch (error) {
+      if (apiKey) throw new GeminiError('Could not connect to the configured voice provider.', 'UPSTREAM');
       throw this.describe(error);
     }
   }
@@ -250,6 +327,18 @@ export class GeminiService {
     this.logger.warn(`Gemini error: ${message}`);
     return new GeminiError('The AI service is temporarily unavailable.', 'UPSTREAM');
   }
+}
+
+class ModelStalledError extends Error {}
+
+/** Why a model cannot take this request right now although another one might; null for any other error. */
+function capacityProblem(error: unknown): string | null {
+  if (error instanceof ModelStalledError) return `did not start answering within ${START_TIMEOUT_MS / 1000} s`;
+  if (!(error instanceof ApiError)) return null;
+  // 429: a rate limit or quota is used up. 402: the key's prepaid credit is used up.
+  if (error.status === 429 || error.status === 402) return 'is out of quota';
+  if (error.status === 503) return 'is overloaded';
+  return null;
 }
 
 function normalize(values: number[]): number[] {

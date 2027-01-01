@@ -38,6 +38,8 @@ export interface MessageMetadata {
   knowledgeSources?: string[];
   usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number };
   latencyMs?: number;
+  /** What the agent did in the owner's apps while writing this reply. */
+  actions?: { name: string; ok: boolean }[];
   [key: string]: unknown;
 }
 

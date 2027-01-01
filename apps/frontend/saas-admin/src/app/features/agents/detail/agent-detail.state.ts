@@ -17,6 +17,16 @@ export class AgentDetailState {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly deleted = signal(false);
+  readonly activity = signal(0);
+
+  refreshActivity(): void {
+    const id = this.id;
+    this.activity.update((n) => n + 1);
+    this.api.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ stats }) => this.agent.update((agent) => agent?.id === id ? { ...agent, stats } : agent),
+      error: () => undefined,
+    });
+  }
 
   load(id = this.id): void {
     this.request?.unsubscribe();

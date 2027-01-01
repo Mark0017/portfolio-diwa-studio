@@ -5,6 +5,7 @@ import { ActivityModule } from './activity/activity.service';
 import { AgentsModule } from './agents/agents.module';
 import { AnalyticsController } from './analytics/analytics.controller';
 import { AnalyticsService } from './analytics/analytics.service';
+import { AgentReportsService } from './analytics/agent-reports.service';
 import { AuthModule } from './auth/auth.module';
 import { AppConfigModule } from './config/config.module';
 import { ContactController } from './contact/contact.controller';
@@ -12,6 +13,7 @@ import { ConversationsController } from './conversations/conversations.controlle
 import { DeploymentsModule } from './deployments/deployments.module';
 import { GeminiModule } from './gemini/gemini.module';
 import { HealthController } from './health/health.controller';
+import { IntegrationsModule } from './integrations/integrations.module';
 import { KnowledgeModule } from './knowledge/knowledge.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PublicController } from './public/public.controller';
@@ -33,6 +35,7 @@ import { VoiceModule } from './voice/voice.module';
     AgentsModule,
     DeploymentsModule,
     KnowledgeModule,
+    IntegrationsModule,
     RuntimeModule,
     VoiceModule,
   ],
@@ -44,6 +47,6 @@ import { VoiceModule } from './voice/voice.module';
     AnalyticsController,
     ContactController,
   ],
-  providers: [AnalyticsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [AnalyticsService, AgentReportsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

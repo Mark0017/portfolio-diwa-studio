@@ -14,6 +14,7 @@ import {
 export const AGENT_FULL_INCLUDE = {
   configuration: true,
   deployment: true,
+  modelKeys: { select: { channel: true, provider: true, model: true } },
 } satisfies Prisma.AgentInclude;
 
 export type AgentWithRelations = Prisma.AgentGetPayload<{ include: typeof AGENT_FULL_INCLUDE }>;
@@ -62,10 +63,16 @@ export interface RuntimeAgent {
   category: string | null;
   useCase: string | null;
   features: string[];
+  /** BCP-47 code such as "en-US", for chat and voice; null matches the visitor. */
+  language: string | null;
+  /** Admin-only contact: never sent to visitors or to Gemini. */
+  contactName: string | null;
+  contactEmail: string | null;
   status: AgentStatus;
   createdAt: Date;
   updatedAt: Date;
   config: RuntimeAgentConfig;
+  modelKeys: AgentWithRelations['modelKeys'];
   deployment: RuntimeAgentDeployment;
 }
 
@@ -115,9 +122,13 @@ export class AgentLoaderService {
       category: agent.category,
       useCase: agent.useCase,
       features: agent.features,
+      language: agent.language,
+      contactName: agent.contactName,
+      contactEmail: agent.contactEmail,
       status: agent.status,
       createdAt: agent.createdAt,
       updatedAt: agent.updatedAt,
+      modelKeys: agent.modelKeys,
       config: {
         systemInstructions: c.systemInstructions,
         personality: c.personality,

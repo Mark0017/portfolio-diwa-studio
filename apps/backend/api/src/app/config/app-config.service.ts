@@ -70,7 +70,16 @@ export class AppConfigService {
   /** Must match the vector(768) column in prisma/schema.prisma. */
   readonly embeddingDimensions = 768;
 
+  /** The "Web application" OAuth client behind the Gmail, Calendar and Sheets integrations. */
+  readonly googleClientId = str('GOOGLE_CLIENT_ID');
+  readonly googleClientSecret = str('GOOGLE_CLIENT_SECRET');
+  /** Must be listed, exactly like this, under the client's authorized redirect URIs. */
+  readonly googleRedirectUri = `${this.publicApiUrl}/admin/google/callback`;
+
+  /** Signs visitor sessions, and encrypts the keys of agent integrations. */
   readonly embedSessionSecret: string;
+  /** True when the secret was made up for this process and will be different after a restart. */
+  readonly embedSessionSecretIsTemporary: boolean;
   readonly embedSessionTtlMinutes = int('EMBED_SESSION_TTL_MINUTES', 120, 5);
 
   readonly publicMaxMessageChars = int('PUBLIC_MAX_MESSAGE_CHARS', 2000, 50);
@@ -82,7 +91,8 @@ export class AppConfigService {
 
   constructor() {
     const secret = str('EMBED_SESSION_SECRET');
-    if (secret && secret.length >= 32) {
+    this.embedSessionSecretIsTemporary = !secret || secret.length < 32;
+    if (secret && !this.embedSessionSecretIsTemporary) {
       this.embedSessionSecret = secret;
     } else if (this.isProduction) {
       throw new Error('EMBED_SESSION_SECRET must be set to at least 32 characters in production.');

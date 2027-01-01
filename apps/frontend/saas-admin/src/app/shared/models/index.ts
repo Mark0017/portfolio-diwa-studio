@@ -3,6 +3,7 @@ export * from './session';
 export * from './model-catalog';
 export * from './agent';
 export * from './knowledge';
+export * from './integration';
 export * from './conversation';
 export * from './analytics';
 export * from './contact';

@@ -8,7 +8,7 @@
       <label class="toggle-row !pt-0">
         <span>
           <span class="field-label block">Enable voice</span>
-          <span class="field-hint block">Required for the widget's mic and the voice orb. You can still test voice in the playground while it's off.</span>
+          <span class="field-hint block">Required for the widget's mic and the voice orb. You can still test voice in the Try it panel while it's off.</span>
         </span>
         <input type="checkbox" class="toggle toggle-primary" formControlName="enabled" />
       </label>
@@ -17,10 +17,10 @@
 
   <section class="form-section" [class.opacity-70]="!enabled()">
     <div>
-      <h3 class="form-section-title">Model and language</h3>
-      <p class="form-section-text">Which real-time model speaks, and in which language. The voice itself is chosen under Personality.</p>
+      <h3 class="form-section-title">Model</h3>
+      <p class="form-section-text">Which real-time model speaks. The voice is chosen under Personality, the language under Basics.</p>
     </div>
-    <div class="form-fields md:grid-cols-2">
+    <div class="form-fields">
       <div class="field">
         <label class="field-label" for="live-model">Live model</label>
         <select id="live-model" class="select" formControlName="liveModel" aria-describedby="live-model-hint">
@@ -29,17 +29,6 @@
           }
         </select>
         <p id="live-model-hint" class="field-hint">{{ liveModelDescription() ?? 'Native-audio model used for voice sessions.' }}</p>
-      </div>
-
-      <div class="field">
-        <label class="field-label" for="voice-language">Language</label>
-        <select id="voice-language" class="select" formControlName="languageCode" aria-describedby="voice-language-hint">
-          <option value="">Auto (match the visitor)</option>
-          @for (lang of catalog().languages; track lang.code) {
-            <option [value]="lang.code">{{ lang.label }}</option>
-          }
-        </select>
-        <p id="voice-language-hint" class="field-hint">Auto lets the model reply in the language the visitor speaks.</p>
       </div>
     </div>
   </section>

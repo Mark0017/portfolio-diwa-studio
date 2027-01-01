@@ -63,15 +63,14 @@ describe('GeminiService model validation', () => {
 describe('sanitizeVoice', () => {
   const registry = buildModelRegistry({ textOverride: [], liveOverride: [] });
 
-  it('replaces unknown voices, models and languages with safe defaults', () => {
+  it('replaces unknown voices and models with safe defaults', () => {
     const voice = sanitizeVoice(
-      { enabled: true, voiceName: 'NotAVoice', liveModel: 'arbitrary-model', languageCode: '<script>', maxSessionMinutes: 999 },
+      { enabled: true, voiceName: 'NotAVoice', liveModel: 'arbitrary-model', maxSessionMinutes: 999 },
       registry,
     );
     expect(voice.enabled).toBe(true);
     expect(voice.voiceName).toBe('Zephyr');
     expect(voice.liveModel).toBe(registry.defaultLiveModel);
-    expect(voice.languageCode).toBeNull();
     expect(voice.maxSessionMinutes).toBe(15);
   });
 
@@ -95,6 +94,13 @@ describe('prebuilt voices', () => {
 });
 
 describe('live model capabilities', () => {
+  it('starts new agents on the voice model with cached input, and keeps the one existing agents use', () => {
+    const { live, defaultLiveModel } = buildModelRegistry({ textOverride: [], liveOverride: [] });
+    expect(defaultLiveModel).toBe('gemini-live-1');
+    expect(live.map((m) => m.id)).toContain('gemini-4-live');
+    expect(live.filter((m) => m.exactTokenCounts).map((m) => m.id)).toEqual(['gemini-live-1']);
+  });
+
   it('marks only Gemini 2.5 Flash Live as supporting native emotion-aware dialog', () => {
     const supporting = DEFAULT_LIVE_MODELS.filter((m) => m.supportsAffectiveDialog).map((m) => m.id);
     expect(supporting).toEqual(['gemini-2.5-flash-native-audio-preview-12-2025']);

@@ -44,10 +44,35 @@ function optionalHex(control: AbstractControl<string | null>): ValidationErrors 
 
 // ------------------------------------------------------------------ basics
 
+export interface LanguageOption {
+  code: string;
+  label: string;
+}
+
+const LANGUAGES: readonly LanguageOption[] = [
+  { code: 'en-US', label: 'English (US)' },
+  { code: 'en-GB', label: 'English (UK)' },
+  { code: 'fil-PH', label: 'Filipino' },
+];
+
+export function languageLabel(code: string | null): string {
+  if (!code) return 'Automatic (match the visitor)';
+  return LANGUAGES.find((l) => l.code === code)?.label ?? new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+}
+
+/** The language dropdown. `saved` keeps an agent's earlier choice selectable when it is not in the list. */
+export function languageOptions(saved?: string | null): LanguageOption[] {
+  if (saved === undefined || LANGUAGES.some((l) => l.code === saved)) return [...LANGUAGES];
+  return [...LANGUAGES, { code: saved ?? '', label: languageLabel(saved) }];
+}
+
 export function createBasicsForm() {
   return new FormGroup({
     name: text('', [requiredText, Validators.maxLength(120)]),
     slug: text('', [Validators.pattern(SLUG_PATTERN), Validators.maxLength(120)]),
+    language: text(LANGUAGES[0].code),
+    contactName: text('', [Validators.maxLength(120)]),
+    contactEmail: text('', [Validators.email, Validators.maxLength(320)]),
     description: text('', [Validators.maxLength(2000)]),
     category: text('', [Validators.maxLength(80)]),
     useCase: text('', [Validators.maxLength(2000)]),
@@ -62,6 +87,9 @@ export function basicsFromAgent(agent: AgentDetail): BasicsValue {
   return {
     name: agent.name,
     slug: agent.slug,
+    language: agent.language ?? '',
+    contactName: agent.contactName ?? '',
+    contactEmail: agent.contactEmail ?? '',
     description: agent.description ?? '',
     category: agent.category ?? '',
     useCase: agent.useCase ?? '',
@@ -73,6 +101,9 @@ export function basicsFromAgent(agent: AgentDetail): BasicsValue {
 export function toUpdateAgent(v: BasicsValue): UpdateAgent {
   const body: UpdateAgent = {
     name: v.name.trim(),
+    language: v.language || null,
+    contactName: orNull(v.contactName),
+    contactEmail: orNull(v.contactEmail),
     description: orNull(v.description),
     category: orNull(v.category),
     useCase: orNull(v.useCase),
@@ -110,8 +141,8 @@ export type InstructionKey =
 export const INSTRUCTION_FIELDS: InstructionField[] = [
   {
     key: 'systemInstructions',
-    label: 'System instructions',
-    hint: 'The core brief: who the agent is, what it helps with and how it should behave. Everything below refines this.',
+    label: 'Main instruction',
+    hint: 'Who the agent is, what it helps with and how it should behave.',
     placeholder: 'You are the assistant for Acme Studio. You help visitors understand our services, pricing and process…',
     max: 20000,
     rows: 10,
@@ -284,17 +315,6 @@ export function modelFromConfig(config: AgentConfig): ModelValue {
   };
 }
 
-export function defaultModelValue(catalog: ModelCatalog | null): ModelValue {
-  const model = catalog?.text.find((m) => m.id === catalog.defaultTextModel) ?? catalog?.text[0];
-  return {
-    model: model?.id ?? '',
-    thinkingLevel: model?.defaultThinkingLevel ?? null,
-    temperature: null,
-    maxOutputTokens: null,
-    historyLimit: 20,
-  };
-}
-
 export function toModelPayload(v: ModelValue, catalog: ModelCatalog | null): UpdateConfig {
   const info = catalog?.text.find((m) => m.id === v.model);
   const thinking = v.thinkingLevel && (!info || info.thinkingLevels.includes(v.thinkingLevel)) ? v.thinkingLevel : null;
@@ -313,7 +333,6 @@ export function createVoiceForm() {
   return new FormGroup({
     enabled: flag(false),
     liveModel: text(''),
-    languageCode: text(''),
     speakGreeting: flag(true),
     greetingText: text('', [Validators.maxLength(500)]),
     allowInterruptions: flag(true),
@@ -335,7 +354,6 @@ export function voiceFromSettings(v: VoiceSettings): VoiceValue {
   return {
     enabled: v.enabled,
     liveModel: v.liveModel,
-    languageCode: v.languageCode ?? '',
     speakGreeting: v.speakGreeting,
     greetingText: v.greetingText ?? '',
     allowInterruptions: v.allowInterruptions,
@@ -355,7 +373,6 @@ export function defaultVoiceValue(catalog: ModelCatalog | null): VoiceValue {
 export function toVoicePayload(v: VoiceValue): Partial<VoiceSettings> {
   const body: Partial<VoiceSettings> = {
     enabled: v.enabled,
-    languageCode: v.languageCode || null,
     speakGreeting: v.speakGreeting,
     greetingText: orNull(v.greetingText),
     allowInterruptions: v.allowInterruptions,
@@ -497,6 +514,7 @@ export function fieldError(control: AbstractControl | null, label: string): stri
   if (e['max']) return `${label} must be at most ${e['max'].max}.`;
   if (e['pattern'] && label.toLowerCase().includes('slug')) return 'Use lowercase letters, numbers and single dashes.';
   if (e['pattern'] || e['hex']) return `${label} must be a hex colour such as #2F6FE0.`;
+  if (e['email']) return `${label} must be a valid email address.`;
   if (e['url']) return `${label} must be a full http(s) URL.`;
   return `${label} is not valid.`;
 }

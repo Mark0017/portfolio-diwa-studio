@@ -37,4 +37,5 @@ export interface ModelCatalog {
   voices: VoiceOption[];
   languages: LanguageOption[];
   geminiConfigured: boolean;
+  chatProviders?: { id: 'openai' | 'anthropic'; label: string; models: string[] }[];
 }

@@ -6,44 +6,45 @@ export const agentDetailTabs = [
   { path: 'basics', label: 'Basics', icon: 'bi-person-bounding-box' },
   { path: 'personality', label: 'Personality', icon: 'bi-emoji-smile' },
   { path: 'instructions', label: 'Instructions', icon: 'bi-card-text' },
-  { path: 'model', label: 'Model', icon: 'bi-cpu' },
-  { path: 'voice', label: 'Voice', icon: 'bi-soundwave' },
-  { path: 'appearance', label: 'Appearance', icon: 'bi-palette' },
-  { path: 'knowledge', label: 'Knowledge', icon: 'bi-journal-text' },
-  { path: 'playground', label: 'Playground', icon: 'bi-chat-dots' },
-  { path: 'deployment', label: 'Deployment', icon: 'bi-broadcast' },
+  { path: 'documents', label: 'Documents', icon: 'bi-files' },
+  { path: 'conversations', label: 'Conversations', icon: 'bi-chat-dots' },
+  { path: 'usage', label: 'Usage', icon: 'bi-bar-chart-line' },
+  { path: 'integrations', label: 'Integrations', icon: 'bi-plug' },
+  { path: 'security', label: 'Security', icon: 'bi-shield-check' },
+  { path: 'ai-models', label: 'AI models', icon: 'bi-cpu' },
 ] as const;
 
 export type DetailTab = (typeof agentDetailTabs)[number]['path'];
-export type SettingsTab = Exclude<DetailTab, 'overview' | 'knowledge' | 'playground'>;
+export type SettingsTab = Extract<DetailTab, 'basics' | 'personality' | 'instructions' | 'security' | 'ai-models'>;
 
-const loadSettings = () => import('./agent-settings').then(({ AgentSettings }) => AgentSettings);
+const settings = () => import('./agent-settings').then(({ AgentSettings }) => AgentSettings);
+const pages = {
+  overview: () => import('./agent-overview').then((m) => m.AgentOverview),
+  basics: settings,
+  personality: settings,
+  instructions: settings,
+  documents: () => import('./agent-knowledge').then((m) => m.AgentKnowledge),
+  conversations: () => import('../../conversations/conversation-list').then((m) => m.ConversationList),
+  usage: () => import('./agent-usage').then((m) => m.AgentUsagePage),
+  integrations: () => import('./agent-integrations').then((m) => m.AgentIntegrations),
+  security: settings,
+  'ai-models': settings,
+};
 
 export const agentDetailRoutes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'overview' },
-  {
-    path: 'overview',
-    title: 'Agent overview',
-    loadComponent: () => import('./agent-overview').then(({ AgentOverview }) => AgentOverview),
-  },
-  {
-    path: 'knowledge',
-    title: 'Agent knowledge',
+  ...agentDetailTabs.map(({ path, label }) => ({
+    path,
+    title: label,
+    data: { tab: path },
     canDeactivate: [unsavedChangesGuard],
-    loadComponent: () => import('./agent-knowledge').then(({ AgentKnowledge }) => AgentKnowledge),
-  },
-  {
-    path: 'playground',
-    title: 'Agent playground',
-    loadComponent: () => import('./agent-playground').then(({ AgentPlayground }) => AgentPlayground),
-  },
-  ...agentDetailTabs
-    .filter(({ path }) => path !== 'overview' && path !== 'knowledge' && path !== 'playground')
-    .map(({ path, label }) => ({
-      path,
-      title: label,
-      data: { tab: path },
-      canDeactivate: [unsavedChangesGuard],
-      loadComponent: loadSettings,
-    })),
+    loadComponent: pages[path],
+  })),
+  // Old bookmarks and install links keep working without extra tabs.
+  { path: 'knowledge', redirectTo: 'instructions' },
+  { path: 'appearance', redirectTo: 'basics' },
+  { path: 'model', redirectTo: 'ai-models' },
+  { path: 'voice', redirectTo: 'ai-models' },
+  { path: 'deployment', redirectTo: 'security' },
+  { path: 'playground', redirectTo: 'overview?test=chat' },
 ];

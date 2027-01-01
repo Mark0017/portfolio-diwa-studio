@@ -27,6 +27,10 @@ const HANGOVER_MS = 650;
 /** Speech shorter than this (coughs, clicks) does not trigger "Thinking…". */
 const MIN_UTTERANCE_MS = 320;
 const REPLY_TIMEOUT_MS = 8_000;
+/** Anything below this is silence: a working microphone picks up more, even from a quiet voice. */
+const HEARD_RMS = 0.0005;
+/** Listening this long without hearing anything suggests the wrong microphone is in use. */
+const SILENT_MIC_MS = 8_000;
 const TOOL_TIMEOUT_MS = 25_000;
 const READY_TIMEOUT_MS = 15_000;
 /** Gap tolerated between reply chunks before "Speaking…" ends. */
@@ -132,9 +136,15 @@ export class VoiceClient implements OnDestroy {
   private silenceMs = 0;
   private utteranceMs = 0;
 
+  /** How long the call has listened without hearing anything; null once it has. */
+  private unheardMs: number | null = 0;
+  private silentNotice: string | null = null;
+
   private nextEntryId = 1;
   private turnUserId: number | null = null;
   private turnAssistantId: number | null = null;
+  /** A typed message has not been answered yet: keep "Thinking…" while the reply it cut short winds up. */
+  private typedPending = false;
 
   private readonly onPageHide = () => this.stop();
 
@@ -179,6 +189,21 @@ export class VoiceClient implements OnDestroy {
     this.sendJson({ type: 'stop' });
     this.teardown();
     this.finish(null);
+  }
+
+  /**
+   * Sends a typed message into the running conversation; the agent answers it aloud. The server
+   * decides whether it cuts the agent short. Returns false when nothing was sent.
+   */
+  sendText(text: string): boolean {
+    const message = text.trim();
+    if (!message || this.phaseSig() !== 'connected' || this.ws?.readyState !== WebSocket.OPEN) return false;
+    const entry: TranscriptEntry = { id: this.nextEntryId++, role: 'user', text: message, final: true, interrupted: false, typed: true };
+    this.transcriptSig.update((entries) => [...entries.slice(-(MAX_TRANSCRIPT_ENTRIES - 1)), entry]);
+    this.sendJson({ type: 'text', text: message });
+    this.typedPending = true;
+    this.expectReply();
+    return true;
   }
 
   setMuted(muted: boolean): void {
@@ -313,9 +338,8 @@ export class VoiceClient implements OnDestroy {
       case 'turn-complete':
         this.captions?.reset();
         this.finishTurn(false);
-        this.awaitingReplySig.set(false);
+        this.stopExpectingReply();
         this.toolSig.set(false);
-        this.clearTimer('reply');
         this.clearTimer('tool');
         break;
       case 'tool':
@@ -366,16 +390,34 @@ export class VoiceClient implements OnDestroy {
     if (!this.streaming) return;
     this.trackActivity(frame.rms);
     if (this.mutedSig()) return;
+    this.checkMicrophone(frame.rms);
     const ws = this.ws;
     if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < MAX_SOCKET_BUFFER) ws.send(frame.pcm);
+  }
+
+  /** A virtual or switched-off microphone sends pure silence: say so, instead of listening forever. */
+  private checkMicrophone(rms: number): void {
+    if (this.unheardMs === null) return;
+    if (rms >= HEARD_RMS) {
+      this.unheardMs = null;
+      if (this.silentNotice && this.noticeSig() === this.silentNotice) this.noticeSig.set(null);
+      return;
+    }
+    if (this.silentNotice || this.state() !== 'listening') return;
+    this.unheardMs += FRAME_MS;
+    if (this.unheardMs < SILENT_MIC_MS) return;
+    const name = this.mic?.label;
+    this.silentNotice = `I can't hear you. ${name ? `Your browser is using "${name}", which` : 'Your microphone'} is silent. Choose another microphone in your browser's settings, then start again.`;
+    this.noticeSig.set(this.silentNotice);
+    this.announce(this.silentNotice);
   }
 
   private onAudio(data: ArrayBuffer): void {
     if (this.phaseSig() !== 'connected' || !this.player) return;
     this.player.enqueue(data);
-    this.awaitingReplySig.set(false);
+    this.typedPending = false;
+    this.stopExpectingReply();
     this.toolSig.set(false);
-    this.clearTimer('reply');
     this.clearTimer('tool');
   }
 
@@ -397,8 +439,7 @@ export class VoiceClient implements OnDestroy {
     this.player?.interrupt();
     this.clearTimer('release');
     this.setPlaying(false);
-    this.awaitingReplySig.set(false);
-    this.clearTimer('reply');
+    this.stopExpectingReply();
     this.finishTurn(true);
   }
 
@@ -443,7 +484,16 @@ export class VoiceClient implements OnDestroy {
 
   private expectReply(): void {
     this.awaitingReplySig.set(true);
-    this.setTimer('reply', REPLY_TIMEOUT_MS, () => this.awaitingReplySig.set(false));
+    this.setTimer('reply', REPLY_TIMEOUT_MS, () => {
+      this.typedPending = false;
+      this.awaitingReplySig.set(false);
+    });
+  }
+
+  private stopExpectingReply(): void {
+    if (this.typedPending) return;
+    this.awaitingReplySig.set(false);
+    this.clearTimer('reply');
   }
 
   // ---------------------------------------------------------------- live captions
@@ -541,10 +591,13 @@ export class VoiceClient implements OnDestroy {
     this.transcriptSig.set([]);
     this.turnUserId = null;
     this.turnAssistantId = null;
+    this.typedPending = false;
     this.noiseFloor = 0.01;
     this.voiceFrames = 0;
     this.silenceMs = 0;
     this.utteranceMs = 0;
+    this.unheardMs = 0;
+    this.silentNotice = null;
   }
 
   /** Fails during setup: release everything and show the issue. */

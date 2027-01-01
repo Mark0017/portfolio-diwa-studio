@@ -1,5 +1,5 @@
 <app-page-header title="New agent" backLink="/agents" backLabel="Agents"
-  description="Set up an agent, then test it in the playground before publishing." />
+  description="Set up an agent, then test it before publishing." />
 
 <ol aria-label="Agent setup steps" class="mb-5 flex flex-wrap gap-2">
   @for (label of steps; track label; let index = $index) {
@@ -20,95 +20,113 @@
   <h2 #heading tabindex="-1" class="mb-5 text-xl font-semibold">{{ steps[step()] }}</h2>
   @switch (step()) {
     @case (0) {
-      <div class="mb-6 max-w-md">
-        <label class="field-label" for="agent-template">Start from a template</label>
-        <select id="agent-template" class="select" (change)="applyTemplate($event)">
-          <option value="">Choose a template (optional)</option>
-          @for (template of templates; track template.label) {
-            <option [value]="template.label">{{ template.label }}</option>
-          }
-        </select>
-        <p class="field-hint">Fills in the category and instructions if those fields are empty.</p>
-      </div>
-      <app-basics-fields [group]="basics" [categories]="categories()" />
+      <app-basics-fields [group]="basics" />
     }
     @case (1) {
       @if (models.catalog(); as catalog) {
-        <app-personality-fields [group]="personality" [catalog]="catalog" [liveModel]="voice.controls.liveModel.value" />
-      } @else {
-        <ng-container [ngTemplateOutlet]="catalogStatus" />
+        <app-personality-fields [group]="personality" [catalog]="catalog" />
+      } @else if (models.loading()) {
+        <p role="status" class="text-sm text-ink-2">Loading voice options…</p>
+      } @else if (models.error(); as message) {
+        <app-error-state title="Voice options unavailable" [message]="message" (retry)="models.ensure()" />
+        <p class="mt-3 text-sm text-ink-2">You can continue with the defaults and change them later.</p>
       }
     }
     @case (2) {
-      <app-instructions-fields [group]="instructions" />
+      <app-instructions-fields [group]="instructions" [compact]="true">
+        <section class="form-section border-t border-line">
+          <div>
+            <h3 class="form-section-title">Knowledge</h3>
+            <p class="form-section-text">What the agent should know: services, prices, opening hours, background. It answers from this.</p>
+          </div>
+          <div class="form-fields">
+            <div class="field">
+              <label class="field-label" for="agent-knowledge">What should it know? <span class="optional">Optional</span></label>
+              <textarea id="agent-knowledge" class="textarea w-full" rows="8" [formControl]="knowledge" aria-describedby="agent-knowledge-hint"
+                placeholder="We build websites for small shops. A basic site costs ₱25,000 and takes about three weeks…"></textarea>
+              <p id="agent-knowledge-hint" class="field-hint">Have it in a file already? Add it in the next step instead.</p>
+            </div>
+          </div>
+        </section>
+      </app-instructions-fields>
     }
     @case (3) {
-      @if (models.catalog(); as catalog) {
-        <app-model-fields [group]="model" [catalog]="catalog" />
-      } @else {
-        <ng-container [ngTemplateOutlet]="catalogStatus" />
-      }
+      <app-document-picker [(documents)]="documents" />
     }
     @case (4) {
-      @if (models.catalog(); as catalog) {
-        <app-voice-fields [group]="voice" [catalog]="catalog" />
-      } @else {
-        <ng-container [ngTemplateOutlet]="catalogStatus" />
-      }
+      <p class="mb-4 text-sm text-ink-2">Connect the apps the agent may use during a conversation. This step is optional.</p>
+      <app-integration-editor [items]="integrations()" [store]="integrationStore" />
     }
     @case (5) {
-      <app-appearance-fields [group]="appearance" [agentName]="basics.controls.name.value"
-        [avatarUrl]="basics.controls.avatarUrl.value || null" [voiceEnabled]="voice.controls.enabled.value" />
-    }
-    @case (6) {
-      <app-deployment-fields [group]="deployment" [voiceEnabled]="voice.controls.enabled.value" [canFeature]="false" />
-    }
-    @case (7) {
       @let basicsValue = basics.getRawValue();
       @let personalityValue = personality.getRawValue();
-      @let voiceValue = voice.getRawValue();
-      @let targets = deployment.getRawValue();
       <dl class="grid gap-4 sm:grid-cols-2">
         <div><dt class="field-label">Name</dt><dd>{{ basicsValue.name }}</dd></div>
         <div><dt class="field-label">Requested slug</dt><dd>{{ basicsValue.slug || 'Generated from the name' }}</dd></div>
-        <div><dt class="field-label">Text model</dt><dd>{{ model.controls.model.value || 'Server default' }}</dd></div>
+        <div><dt class="field-label">Language</dt><dd>{{ languageLabel(basicsValue.language) }}</dd></div>
         <div>
           <dt class="field-label">Voice</dt>
-          <dd>
-            {{ personalityValue.voiceName }}{{ personalityValue.emotionAware ? ', emotion-aware' : '' }}
-            @if (!voiceValue.enabled) { <span class="text-ink-3">(voice conversations off)</span> }
-          </dd>
+          <dd>{{ personalityValue.voiceName }}{{ personalityValue.emotionAware ? ', emotion-aware' : '' }}</dd>
         </div>
+        <div><dt class="field-label">Contact name</dt><dd>{{ basicsValue.contactName.trim() || 'Not set' }}</dd></div>
+        <div><dt class="field-label">Contact email</dt><dd class="break-words">{{ basicsValue.contactEmail || 'Not set' }}</dd></div>
         <div>
           <dt class="field-label">Tone</dt>
           <dd>{{ personalityValue.tone === 'custom' ? (personalityValue.customTone.trim() || 'Not set') : (personalityValue.tone || 'Not set') }}</dd>
         </div>
-        <div><dt class="field-label">Visibility</dt><dd>{{ targets.isPublic ? 'Public' : 'Private' }}</dd></div>
+        <div><dt class="field-label">Knowledge</dt><dd>{{ knowledge.value.trim() ? 'Written' : 'None' }}</dd></div>
         <div>
-          <dt class="field-label">Enabled channels</dt>
-          <dd>
-            @if (targets.portfolioEnabled || targets.embedEnabled || targets.orbEnabled) {
-              <ul class="flex flex-wrap gap-x-3">
-                @if (targets.portfolioEnabled) { <li>Portfolio</li> }
-                @if (targets.embedEnabled) { <li>Chat widget</li> }
-                @if (targets.orbEnabled) { <li>Voice orb</li> }
-              </ul>
-            } @else { None }
-          </dd>
+          <dt class="field-label">Documents</dt>
+          @for (document of documents(); track document.id) {
+            <dd class="break-words">{{ document.name }}</dd>
+          } @empty {
+            <dd>None</dd>
+          }
+        </div>
+        <div>
+          <dt class="field-label">Integrations</dt>
+          @for (integration of integrations(); track integration.id) {
+            <dd class="break-words">{{ integration.name }}{{ integration.enabled ? '' : ' (off)' }}</dd>
+          } @empty {
+            <dd>None</dd>
+          }
         </div>
       </dl>
-      <p class="mt-5 text-sm text-ink-2">The agent starts inactive. You can activate it from the agent overview.</p>
-      @if ((targets.embedEnabled || targets.orbEnabled) && !targets.allowAllDomains && !targets.allowedDomains.length) {
-        <p class="mt-2 text-sm text-amber-ink">Embedded widgets need at least one allowed domain or permission to run on any domain.</p>
+      @if (setup(); as progress) {
+        <section class="mt-6 rounded-xl border border-line" aria-labelledby="setup-title">
+          <h3 id="setup-title" class="border-b border-line px-4 py-3 text-sm font-semibold" role="status">
+            @if (progress.failed() && !busy()) {
+              The agent was created, but {{ progress.failed() }} of {{ progress.items().length }} could not be added
+            } @else {
+              Adding knowledge, documents and integrations
+            }
+          </h3>
+          <ul class="divide-y divide-line">
+            @for (item of progress.items(); track $index) {
+              <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                <span class="min-w-0 flex-1">
+                  <span class="block break-words">{{ item.label }}</span>
+                  @if (item.error) { <span class="block break-words text-danger-ink">{{ item.error }}</span> }
+                </span>
+                @switch (item.status) {
+                  @case ('running') { <app-status-pill tone="info" label="Adding" /> }
+                  @case ('done') { <app-status-pill tone="live" label="Added" /> }
+                  @case ('failed') { <app-status-pill tone="danger" label="Failed" /> }
+                  @default { <app-status-pill label="Waiting" /> }
+                }
+              </li>
+            }
+          </ul>
+        </section>
       }
-      @if (targets.orbEnabled && !voiceValue.enabled) {
-        <p class="mt-2 text-sm text-amber-ink">The voice orb also requires voice to be enabled.</p>
-      }
+      <p class="mt-5 text-sm text-ink-2">
+        The agent starts inactive and private. When it is ready, activate it and choose where it appears under Security.
+      </p>
     }
   }
 
-  @if (validationError()) {
-    <p role="alert" class="field-error mt-5">Complete the required fields and correct invalid values to continue.</p>
+  @if (validationError(); as message) {
+    <p role="alert" class="field-error mt-5">{{ message }}</p>
   }
   @if (step() === review) {
     @if (error(); as message) {
@@ -123,21 +141,19 @@
     <button type="button" class="btn btn-quiet" [disabled]="step() === 0 || busy() || !!createdId()"
       (click)="go(step() - 1, heading)">Back</button>
     @if (step() === review) {
-      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit(heading)">
-        @if (busy()) { <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> }
-        {{ createdId() ? 'Open agent' : busy() ? 'Creating agent…' : 'Create agent' }}
-      </button>
+      <div class="flex flex-wrap gap-2">
+        @if (setup()?.failed() && !busy()) {
+          <button type="button" class="btn btn-quiet" (click)="submit(heading)">Open agent without them</button>
+          <button type="button" class="btn btn-primary" (click)="retry()">Try again</button>
+        } @else {
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit(heading)">
+            @if (busy()) { <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> }
+            {{ busy() ? (createdId() ? 'Finishing up…' : 'Creating agent…') : createdId() ? 'Open agent' : 'Create agent' }}
+          </button>
+        }
+      </div>
     } @else {
       <button type="button" class="btn btn-primary" (click)="go(step() + 1, heading)">Continue</button>
     }
   </div>
 </div>
-
-<ng-template #catalogStatus>
-  @if (models.loading()) {
-    <p role="status" class="text-sm text-ink-2">Loading model options…</p>
-  } @else if (models.error(); as message) {
-    <app-error-state title="Model options unavailable" [message]="message" (retry)="models.ensure()" />
-    <p class="mt-3 text-sm text-ink-2">You can continue with the server defaults.</p>
-  }
-</ng-template>

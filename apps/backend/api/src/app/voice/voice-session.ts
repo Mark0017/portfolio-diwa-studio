@@ -5,6 +5,10 @@ import {
   Modality,
   StartSensitivity,
   type AudioTranscriptionConfig,
+  type ContextWindowCompressionConfig,
+  type FunctionCall,
+  type FunctionDeclaration,
+  type FunctionResponse,
   type LiveConnectConfig,
   type LiveServerMessage,
   type Session,
@@ -17,14 +21,17 @@ import type { UsageService } from '../analytics/usage.service';
 import type { ConversationsService } from '../conversations/conversations.service';
 import type { GeminiService } from '../gemini/gemini.service';
 import type { ModelInfo } from '../gemini/model-registry';
+import type { ActionResult, AgentTools, IntegrationsService } from '../integrations/integrations.service';
 import type { RetrievalService } from '../knowledge/retrieval.service';
 import { buildSystemInstruction } from '../runtime/prompt-builder';
 
 export interface VoiceSessionDeps {
   gemini: GeminiService;
+  apiKey?: string;
   retrieval: RetrievalService;
   conversations: ConversationsService;
   usage: UsageService;
+  integrations: IntegrationsService;
 }
 
 export interface VoiceSessionParams {
@@ -41,9 +48,28 @@ export interface VoiceSessionParams {
 const INPUT_RATE = 16_000;
 const OUTPUT_RATE = 24_000;
 const MAX_TEXT = 2000;
+/** After a typed message, how long the rest of the reply it cut short may still trickle in. */
+const STALE_REPLY_MS = 500;
 /** Earlier turns handed to the voice model: each clipped, and the whole block capped. */
 const PRIOR_TURN_CHARS = 600;
 const PRIOR_TOTAL_CHARS = 6000;
+/**
+ * The model reads the whole call again for every reply. Once the conversation passes the first number
+ * of tokens, its oldest part is dropped until the second is left. Speech is about 25 tokens a second,
+ * so a usual 5-minute call stays whole and only longer ones lose their beginning.
+ */
+const CONVERSATION_TOKENS = 12_000;
+const KEPT_CONVERSATION_TOKENS = 6000;
+
+const SEARCH_KNOWLEDGE: FunctionDeclaration = {
+  name: 'search_knowledge',
+  description: "Searches the owner's knowledge base for information relevant to the visitor's question.",
+  parametersJsonSchema: {
+    type: 'object',
+    properties: { query: { type: 'string', description: 'What to look up, in a few words.' } },
+    required: ['query'],
+  },
+};
 
 /** The conversation so far, as plain text for the voice model's instructions (newest kept). */
 function priorConversation(history: Array<{ role: string; content: string }>): string {
@@ -82,8 +108,7 @@ export function openingCue(greeting: string | null | undefined, continuing: bool
 /** Hints for the visitor's speech recognition: the agent's names, and its language when set. */
 export function transcriptionHints(agent: RuntimeAgent): AudioTranscriptionConfig {
   const names = [agent.name, agent.config.appearance.displayName].map((n) => n?.trim()).filter((n): n is string => !!n);
-  const languageCode = agent.config.voice.languageCode;
-  return { customVocabulary: [...new Set(names)], ...(languageCode ? { languageCodes: [languageCode] } : {}) };
+  return { customVocabulary: [...new Set(names)], ...(agent.language ? { languageCodes: [agent.language] } : {}) };
 }
 
 /**
@@ -92,6 +117,20 @@ export function transcriptionHints(agent: RuntimeAgent): AudioTranscriptionConfi
  */
 export function nativeEmotionAware(voice: VoiceSettings, model: ModelInfo): boolean {
   return voice.emotionAware && model.supportsAffectiveDialog === true;
+}
+
+/**
+ * How much of a call the model reads again for each reply. Google counts the instructions and tools
+ * too, though it never drops them, so room for those (`fixedChars`) is added: at three characters per
+ * token, which is on the safe side for English and Filipino.
+ */
+export function rereadLimit(model: ModelInfo, fixedChars: number): ContextWindowCompressionConfig {
+  if (!model.exactTokenCounts) return { slidingWindow: {} };
+  const fixed = Math.ceil(fixedChars / 3);
+  return {
+    triggerTokens: String(fixed + CONVERSATION_TOKENS),
+    slidingWindow: { targetTokens: String(fixed + KEPT_CONVERSATION_TOKENS) },
+  };
 }
 
 /**
@@ -104,12 +143,25 @@ export class VoiceSession {
   private readonly logger = new Logger('VoiceSession');
   private live?: Session;
   private conversationId?: string;
+  private tools: AgentTools | null = null;
+  /** What was done in the owner's apps since the last saved turn. */
+  private actions: ActionResult[] = [];
   private userText = '';
   private assistantText = '';
+  /** Typed messages to save once the turn in progress is saved. */
+  private typed: string[] = [];
+  /** Gemini is in the middle of a spoken turn. */
+  private replying = false;
+  /** Until then, what Gemini says still belongs to a reply the visitor cut short by typing. */
+  private ignoreReplyUntil = 0;
+  /** Messages are saved one after another, so the conversation keeps its order. */
+  private saving: Promise<void> = Promise.resolve();
   private inputBytes = 0;
   private outputBytes = 0;
   private inputTokens = 0;
   private outputTokens = 0;
+  private totalTokens = 0;
+  private failed = false;
   private readonly startedAt = Date.now();
   private limitTimer?: NodeJS.Timeout;
   private closed = false;
@@ -142,6 +194,11 @@ export class VoiceSession {
     const prior = priorConversation(history);
 
     const hasKnowledge = await this.deps.retrieval.hasKnowledge(agent.id).catch(() => false);
+    this.tools = await this.deps.integrations.toolsFor(agent, { owner: this.params.source === 'PLAYGROUND' }).catch((error: Error) => {
+      this.logger.warn(`Could not load the integrations of agent ${agent.id}: ${error.message}`);
+      return null;
+    });
+    const functionDeclarations = [...(hasKnowledge ? [SEARCH_KNOWLEDGE] : []), ...(this.tools?.declarations ?? [])];
     const liveModel = this.deps.gemini.resolveLiveModel(voice.liveModel);
     this.model = liveModel.id;
 
@@ -151,14 +208,19 @@ export class VoiceSession {
       return v === 'LOW' ? EndSensitivity.END_SENSITIVITY_LOW : EndSensitivity.END_SENSITIVITY_HIGH;
     };
 
+    const systemInstruction = [
+      buildSystemInstruction(agent, { channel: 'voice', knowledgeTool: hasKnowledge, actions: !!this.tools, timeZone: this.tools?.timeZone }),
+      prior,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
     const config: LiveConnectConfig = {
       responseModalities: [Modality.AUDIO],
-      systemInstruction: [buildSystemInstruction(agent, { channel: 'voice', knowledgeTool: hasKnowledge }), prior]
-        .filter(Boolean)
-        .join('\n\n'),
+      systemInstruction,
       speechConfig: {
         voiceConfig: { prebuiltVoiceConfig: { voiceName: voice.voiceName } },
-        ...(voice.languageCode && liveModel.supportsLanguageCode ? { languageCode: voice.languageCode } : {}),
+        ...(agent.language && liveModel.supportsLanguageCode ? { languageCode: agent.language } : {}),
       },
       ...(nativeEmotionAware(voice, liveModel) ? { enableAffectiveDialog: true } : {}),
       inputAudioTranscription: transcriptionHints(agent),
@@ -173,42 +235,25 @@ export class VoiceSession {
           ? ActivityHandling.START_OF_ACTIVITY_INTERRUPTS
           : ActivityHandling.NO_INTERRUPTION,
       },
-      contextWindowCompression: { slidingWindow: {} },
-      ...(hasKnowledge
-        ? {
-            tools: [
-              {
-                functionDeclarations: [
-                  {
-                    name: 'search_knowledge',
-                    description: "Searches the owner's knowledge base for information relevant to the visitor's question.",
-                    parametersJsonSchema: {
-                      type: 'object',
-                      properties: { query: { type: 'string', description: 'What to look up, in a few words.' } },
-                      required: ['query'],
-                    },
-                  },
-                ],
-              },
-            ],
-          }
-        : {}),
+      contextWindowCompression: rereadLimit(liveModel, systemInstruction.length + JSON.stringify(functionDeclarations).length),
+      ...(functionDeclarations.length ? { tools: [{ functionDeclarations }] } : {}),
     };
 
     this.live = await this.deps.gemini.connectLive(liveModel.id, config, {
       onMessage: (message) => this.handleServerMessage(message),
       onError: (message) => {
+        this.failed = true;
         this.logger.warn(`Live API error: ${message}`);
         this.sendJson({ type: 'error', code: 'UPSTREAM', message: 'The voice service had a problem.' });
       },
       onClose: (reason) => {
         if (!this.closed) {
           this.sendJson({ type: 'closed', reason: 'The voice service ended the session.' });
-          this.logger.debug(`Live API closed: ${reason}`);
+          if (!this.deps.apiKey) this.logger.debug(`Live API closed: ${reason}`);
           void this.close(1011);
         }
       },
-    });
+    }, this.deps.apiKey);
 
     this.limitTimer = setTimeout(() => {
       this.sendJson({ type: 'error', code: 'SESSION_LIMIT', message: 'The voice session reached its time limit.' });
@@ -249,11 +294,7 @@ export class VoiceSession {
         break;
       case 'text': {
         const text = String(message.text ?? '').trim().slice(0, MAX_TEXT);
-        if (text) {
-          this.flushTurn();
-          this.userText = text;
-          this.live.sendRealtimeInput({ text });
-        }
+        if (text) this.handleTyped(text);
         break;
       }
       case 'stop':
@@ -265,11 +306,28 @@ export class VoiceSession {
     }
   }
 
+  /** The visitor typed during the call. Like speaking up, it cuts the agent short unless the owner turned that off. */
+  private handleTyped(text: string): void {
+    this.typed.push(text);
+    if (this.params.agent.config.voice.allowInterruptions) {
+      // The browser may still be playing a reply that Gemini has already finished.
+      this.sendJson({ type: 'interrupted' });
+      if (this.replying) this.ignoreReplyUntil = Date.now() + STALE_REPLY_MS;
+      this.flushTurn(this.replying);
+      this.replying = false;
+    } else if (!this.replying) {
+      this.flushTurn();
+    }
+    this.live?.sendRealtimeInput({ text });
+  }
+
   private handleServerMessage(message: LiveServerMessage): void {
     if (this.closed) return;
     const content = message.serverContent;
     if (content) {
-      for (const part of content.modelTurn?.parts ?? []) {
+      const stale = Date.now() < this.ignoreReplyUntil;
+      if (!stale && (content.modelTurn || content.outputTranscription)) this.replying = true;
+      for (const part of stale ? [] : (content.modelTurn?.parts ?? [])) {
         const data = part.inlineData?.data;
         if (data) {
           const audio = Buffer.from(data, 'base64');
@@ -281,9 +339,13 @@ export class VoiceSession {
         this.userText += content.inputTranscription.text;
         this.sendJson({ type: 'transcript', role: 'user', text: content.inputTranscription.text });
       }
-      if (content.outputTranscription?.text) {
+      if (content.outputTranscription?.text && !stale) {
         this.assistantText += content.outputTranscription.text;
         this.sendJson({ type: 'transcript', role: 'assistant', text: content.outputTranscription.text });
+      }
+      if (content.interrupted || content.turnComplete) {
+        this.replying = false;
+        this.ignoreReplyUntil = 0;
       }
       if (content.interrupted) {
         this.sendJson({ type: 'interrupted' });
@@ -299,50 +361,57 @@ export class VoiceSession {
       void this.handleToolCalls(message.toolCall.functionCalls);
     }
     if (message.usageMetadata) {
-      this.inputTokens += message.usageMetadata.promptTokenCount ?? 0;
-      this.outputTokens += message.usageMetadata.responseTokenCount ?? 0;
+      const meta = message.usageMetadata;
+      const input = (meta.promptTokenCount ?? 0) + (meta.toolUsePromptTokenCount ?? 0);
+      const output = (meta.responseTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0);
+      this.inputTokens += input;
+      this.outputTokens += output;
+      this.totalTokens += meta.totalTokenCount ?? input + output;
     }
     if (message.goAway) {
       this.sendJson({ type: 'error', code: 'SESSION_ENDING', message: 'The voice session is ending soon.' });
     }
   }
 
-  private async handleToolCalls(calls: Array<{ id?: string; name?: string; args?: Record<string, unknown> }>) {
-    this.sendJson({ type: 'tool', name: 'search_knowledge' });
-    const responses = await Promise.all(
-      calls.map(async (call) => {
-        if (call.name !== 'search_knowledge') {
-          return { id: call.id, name: call.name, response: { error: 'Unknown tool.' } };
-        }
-        const query = String(call.args?.['query'] ?? '').slice(0, 500);
-        try {
-          const result = await this.deps.retrieval.retrieve(this.params.agent.id, query, 5);
-          return {
-            id: call.id,
-            name: call.name,
-            response: {
-              output: result.chunks.length
-                ? result.chunks.map((c) => ({ source: c.sourceName, content: c.content.slice(0, 2000) }))
-                : 'No relevant information found in the knowledge base.',
-            },
-          };
-        } catch {
-          return { id: call.id, name: call.name, response: { error: 'Knowledge search failed.' } };
-        }
-      }),
+  private async handleToolCalls(calls: FunctionCall[]) {
+    // The visitor's browser learns that the agent is busy, not which of the owner's apps it uses.
+    this.sendJson({ type: 'tool', name: calls.some((call) => call.name !== SEARCH_KNOWLEDGE.name) ? 'action' : SEARCH_KNOWLEDGE.name });
+    const functionResponses = await Promise.all(
+      calls.map(async (call) => ({ id: call.id, name: call.name, response: await this.callTool(call) }) as FunctionResponse),
     );
-    if (!this.closed) this.live?.sendToolResponse({ functionResponses: responses });
+    if (!this.closed) this.live?.sendToolResponse({ functionResponses });
   }
 
-  /** Persists the visitor's and the assistant's transcripts for the finished (or interrupted) turn. */
+  private async callTool(call: FunctionCall): Promise<Record<string, unknown>> {
+    if (call.name === SEARCH_KNOWLEDGE.name) return this.searchKnowledge(String(call.args?.['query'] ?? '').slice(0, 500));
+    if (!this.tools || !this.conversationId) return { error: 'There is no such tool.' };
+    const result = await this.tools.run(call, this.conversationId);
+    this.actions.push(result);
+    return result.response;
+  }
+
+  private async searchKnowledge(query: string): Promise<Record<string, unknown>> {
+    try {
+      const { chunks } = await this.deps.retrieval.retrieve(this.params.agent.id, query, 5);
+      if (!chunks.length) return { output: 'No relevant information found in the knowledge base.' };
+      return { output: chunks.map((c) => ({ source: c.sourceName, content: c.content.slice(0, 2000) })) };
+    } catch {
+      return { error: 'Knowledge search failed.' };
+    }
+  }
+
+  /** Persists the finished (or interrupted) turn: what the visitor said, the reply, then what they typed meanwhile. */
   private flushTurn(interrupted = false): void {
     const conversationId = this.conversationId;
     const user = this.userText.trim();
     const assistant = this.assistantText.trim();
+    const typed = this.typed.splice(0);
     this.userText = '';
     this.assistantText = '';
     if (!conversationId) return;
-    void (async () => {
+    // Kept for the next turn when the agent has not said anything about them yet.
+    const actions = assistant ? this.actions.splice(0).map(({ name, ok }) => ({ name, ok })) : [];
+    this.saving = this.saving.then(async () => {
       try {
         if (user) await this.deps.conversations.addMessage(conversationId, 'USER', user, { channel: 'voice' });
         if (assistant) {
@@ -350,12 +419,14 @@ export class VoiceSession {
             channel: 'voice',
             model: this.model,
             interrupted,
+            ...(actions.length ? { actions } : {}),
           });
         }
+        for (const text of typed) await this.deps.conversations.addMessage(conversationId, 'USER', text, {});
       } catch (error) {
         this.logger.warn(`Could not save voice transcript: ${(error as Error).message}`);
       }
-    })();
+    });
   }
 
   private sendJson(payload: Record<string, unknown>): void {
@@ -376,6 +447,8 @@ export class VoiceSession {
     this.onEnd();
 
     if (this.model) {
+      // A rejected live connection can fail before the SDK invokes its onError callback.
+      if (code === 4500) this.failed = true;
       await this.deps.usage.record({
         agentId: this.params.agent.id,
         conversationId: this.conversationId ?? null,
@@ -384,6 +457,9 @@ export class VoiceSession {
         model: this.model,
         inputTokens: this.inputTokens,
         outputTokens: this.outputTokens,
+        totalTokens: this.totalTokens,
+        success: !this.failed,
+        errorCode: this.failed ? 'UPSTREAM' : null,
         audioInputSeconds: round(this.inputBytes / (INPUT_RATE * 2)),
         audioOutputSeconds: round(this.outputBytes / (OUTPUT_RATE * 2)),
         latencyMs: Date.now() - this.startedAt,

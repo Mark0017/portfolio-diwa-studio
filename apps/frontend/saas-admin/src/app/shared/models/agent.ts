@@ -36,7 +36,6 @@ export interface VoiceSettings {
   enabled: boolean;
   liveModel: string;
   voiceName: string;
-  languageCode: string | null;
   speakGreeting: boolean;
   greetingText: string | null;
   allowInterruptions: boolean;
@@ -75,6 +74,10 @@ export interface UpdateAgent {
   category?: string | null;
   useCase?: string | null;
   features?: string[];
+  /** Language code such as "en-US"; null matches the visitor. */
+  language?: string | null;
+  contactName?: string | null;
+  contactEmail?: string | null;
   status?: AgentStatus;
 }
 
@@ -165,7 +168,14 @@ export interface InstallInfo {
   orbPreviewUrl: string;
 }
 
+export interface AgentModelKey {
+  channel: 'TEXT' | 'VOICE';
+  provider: 'openai' | 'anthropic' | 'google';
+  model: string | null;
+}
+
 export interface AgentDetail {
+  modelKeys: AgentModelKey[];
   id: string;
   name: string;
   slug: string;
@@ -174,6 +184,9 @@ export interface AgentDetail {
   category: string | null;
   useCase: string | null;
   features: string[];
+  language: string | null;
+  contactName: string | null;
+  contactEmail: string | null;
   status: AgentStatus;
   createdAt: string;
   updatedAt: string;

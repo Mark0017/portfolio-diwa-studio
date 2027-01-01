@@ -80,6 +80,8 @@ export class Composer {
   readonly maxChars = input(2000);
   readonly sending = input(false);
   readonly disabled = input(false);
+  /** Typing is fine but sending has to wait, e.g. while a voice conversation connects. */
+  readonly holdSend = input(false);
   readonly agentName = input('the assistant');
   readonly placeholder = input('Write a message…');
   /** The agent can talk: an empty box offers the mic instead of send. */
@@ -104,7 +106,7 @@ export class Composer {
     }),
   );
   protected readonly canSend = computed(
-    () => !!this.value().trim() && !this.sending() && !this.disabled() && this.remaining() >= 0,
+    () => !!this.value().trim() && !this.sending() && !this.disabled() && !this.holdSend() && this.remaining() >= 0,
   );
 
   constructor() {

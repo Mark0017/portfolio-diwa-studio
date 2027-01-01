@@ -1,18 +1,26 @@
 <div [formGroup]="group()" class="grid gap-5 md:grid-cols-2">
-  @for (field of fields; track field.key) {
+  @for (field of fields(); track field.key) {
     @let id = idPrefix() + field.key;
-    <div class="field">
+    <div class="field" [class.md:col-span-2]="field.key === 'language'">
       <label class="field-label" [for]="id">{{ field.label }}</label>
-      <input
-        [id]="id"
-        class="input"
-        [type]="field.key === 'avatarUrl' ? 'url' : 'text'"
-        [formControlName]="field.key"
-        [attr.list]="field.key === 'category' && categories().length ? idPrefix() + 'categories' : null"
-        [attr.aria-describedby]="field.hint ? id + '-hint' : null"
-        [attr.aria-invalid]="error(field.key, field.label) ? true : null"
-        [attr.aria-required]="field.key === 'name' ? true : null"
-      />
+      @if (field.key === 'language') {
+        <select [id]="id" class="select" [formControlName]="field.key" [attr.aria-describedby]="id + '-hint'">
+          @for (language of languages(); track language.code) {
+            <option [value]="language.code">{{ language.label }}</option>
+          }
+        </select>
+      } @else {
+        <input
+          [id]="id"
+          class="input"
+          [type]="field.type ?? 'text'"
+          [formControlName]="field.key"
+          [attr.list]="field.key === 'category' && categories().length ? idPrefix() + 'categories' : null"
+          [attr.aria-describedby]="field.hint ? id + '-hint' : null"
+          [attr.aria-invalid]="error(field.key, field.label) ? true : null"
+          [attr.aria-required]="field.key === 'name' ? true : null"
+        />
+      }
       @if (field.hint) {
         <p [id]="id + '-hint'" class="field-hint">{{ field.hint }}</p>
       }
@@ -28,19 +36,21 @@
       }
     </datalist>
   }
-  @for (field of descriptions; track field.key) {
-    @let id = idPrefix() + field.key;
-    <div class="field">
-      <label class="field-label" [for]="id">{{ field.label }}</label>
-      <textarea [id]="id" class="textarea" rows="3" [formControlName]="field.key"
-        [attr.aria-invalid]="error(field.key, field.label) ? true : null"></textarea>
-      @if (error(field.key, field.label); as message) {
-        <p class="field-error" role="alert">{{ message }}</p>
-      }
+  @if (agent()) {
+    @for (field of descriptions; track field.key) {
+      @let id = idPrefix() + field.key;
+      <div class="field">
+        <label class="field-label" [for]="id">{{ field.label }}</label>
+        <textarea [id]="id" class="textarea" rows="3" [formControlName]="field.key"
+          [attr.aria-invalid]="error(field.key, field.label) ? true : null"></textarea>
+        @if (error(field.key, field.label); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+      </div>
+    }
+    <div class="md:col-span-2">
+      <p class="field-label mb-2">Key features</p>
+      <app-list-editor formControlName="features" label="Feature" />
     </div>
   }
-  <div class="md:col-span-2">
-    <p class="field-label mb-2">Key features</p>
-    <app-list-editor formControlName="features" label="Feature" />
-  </div>
 </div>

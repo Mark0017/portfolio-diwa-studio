@@ -1,6 +1,6 @@
 import type { TranscriptEntry } from '../models/interface/voice.interface';
 import type { ChatMessage } from '../models/interface/chat.interface';
-import { composerAction, launcherLabel, tokenExpiry, turnsToCommit, withCaption } from './voice-chat';
+import { composerAction, launcherLabel, liveEntries, tokenExpiry, turnsToCommit, withCaption } from './voice-chat';
 
 describe('withCaption', () => {
   const turn: ChatMessage = { id: 'live-1', role: 'assistant', text: 'Hi!', status: 'streaming', createdAt: 0, voice: true };
@@ -88,5 +88,21 @@ describe('tokenExpiry', () => {
   it('returns null for a token it cannot read', () => {
     expect(tokenExpiry('not-a-jwt')).toBeNull();
     expect(tokenExpiry(jwt({ sub: 'x' }))).toBeNull();
+  });
+});
+
+describe('a message typed while the agent is still talking', () => {
+  const talking = entry(2, 'Our plans are', false);
+  const typed: TranscriptEntry = { ...entry(3, 'Which is cheapest?', true), typed: true };
+
+  it('waits for the agent’s words, so the thread keeps its order', () => {
+    expect(turnsToCommit([talking, typed], new Set(), false)).toEqual([]);
+    const done = { ...talking, final: true };
+    expect(turnsToCommit([done, typed], new Set(), false)).toEqual([done, typed]);
+  });
+
+  it('is shown right away, below what the agent is saying', () => {
+    expect(liveEntries([entry(1, 'Hi', true), talking, typed])).toEqual([talking, typed]);
+    expect(liveEntries([entry(1, 'Hi', true)])).toEqual([]);
   });
 });

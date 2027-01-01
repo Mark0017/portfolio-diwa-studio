@@ -1,12 +1,15 @@
 <section class="panel min-w-0">
   <div class="panel-head flex-wrap">
     <div>
-      <h2 class="panel-title">Knowledge sources</h2>
+      <h2 class="panel-title">{{ documents ? 'Documents' : 'Knowledge' }}</h2>
+      @if (!documents) {
+        <p class="mt-1 text-sm text-ink-2">Add facts, answers and web pages the agent can use alongside its instructions.</p>
+      }
       @if (pending()) {
         <p class="mt-1 text-xs text-ink-3" role="status">Processing sources. This list refreshes automatically.</p>
       }
     </div>
-    @if (!editor()) {
+    @if (!documents && !editor()) {
       <div class="flex flex-wrap gap-2" aria-label="Add source">
         @for (type of sourceTypes; track type) {
           <button type="button" class="btn btn-sm btn-quiet" [disabled]="!!working()" (click)="add(type)">
@@ -17,6 +20,23 @@
     }
   </div>
 
+  @if (documents && !editor()) {
+    <fieldset class="min-w-0 space-y-3 p-4 sm:p-5" [disabled]="!!working() || detail.busy()">
+      <app-document-picker [(documents)]="queue" [existingAgent]="true" [disabled]="!!working() || detail.busy()" />
+      @if (queue().length) {
+        @for (problem of uploadErrors(); track $index) {
+          <p role="alert" class="field-error break-words">{{ problem }}</p>
+        }
+        @if (working() === 'upload') {
+          <progress class="progress progress-primary w-full" [attr.value]="uploadProgress()" max="100" aria-label="Document upload progress"></progress>
+        }
+        <button type="button" class="btn btn-sm btn-primary" (click)="upload()" [disabled]="picker()?.writing()">
+          <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+          {{ working() === 'upload' ? 'Uploading…' : 'Upload' }} ({{ queue().length }})
+        </button>
+      }
+    </fieldset>
+  }
   @if (editor(); as editing) {
     <form [formGroup]="form" class="border-b border-line bg-mist/60 p-4 sm:p-5" (ngSubmit)="save()" novalidate>
       <fieldset class="min-w-0 space-y-4" [disabled]="!!working()">
@@ -34,7 +54,7 @@
         @switch (editing.type) {
           @case ('TEXT') {
             <div class="field">
-              <label for="source-text" class="field-label">Content</label>
+              <label for="source-text" class="field-label">What should it know?</label>
               <textarea id="source-text" class="textarea" rows="8" formControlName="content" maxlength="500000"></textarea>
             </div>
           }
@@ -73,13 +93,7 @@
           @case ('FILE') {
             @if (editing.original; as original) {
               <p class="break-all text-sm text-ink-2">{{ original.fileName || original.name }} · {{ original.fileSize | fileSize }}</p>
-            } @else {
-              <div class="field">
-                <label class="field-label" for="knowledge-file">Document</label>
-                <input #fileInput id="knowledge-file" class="file-input w-full" type="file" [accept]="acceptedFiles"
-                  aria-describedby="file-hint" (change)="selectFile(fileInput)" />
-                <p class="field-hint" id="file-hint">PDF, DOCX, TXT, Markdown, CSV, JSON or HTML up to 10 MB.</p>
-              </div>
+
             }
           }
         }
@@ -97,9 +111,7 @@
         @if (editorError(); as message) {
           <p class="field-error" role="alert">{{ message }}</p>
         }
-        @if (uploadProgress() !== null && working() === 'save') {
-          <progress class="progress progress-primary w-full" [value]="uploadProgress()" max="100" aria-label="Document upload progress"></progress>
-        }
+
 
         <div class="flex flex-wrap gap-2">
           <button type="submit" class="btn btn-sm btn-primary" [disabled]="detail.busy()">
@@ -118,13 +130,13 @@
   @if (listError(); as message) {
     <div class="p-4"><app-error-state title="Could not refresh knowledge sources" [message]="message" (retry)="refresh()" /></div>
   }
-  @if (loading() && !sources().length) {
+  @if (loading() && !visible().length) {
     <div class="p-5"><app-skeleton [rows]="4" /></div>
-  } @else if (!sources().length && !listError() && !editor()) {
-    <app-empty-state icon="bi-journal-text" title="No knowledge sources" message="Add text, frequently asked questions, a web page or a document for this agent to draw from." />
-  } @else if (sources().length) {
+  } @else if (!documents && !visible().length && !listError() && !editor()) {
+    <app-empty-state icon="bi-journal-text" title="No written knowledge yet" message="Add text, FAQs or a web page above. Files are managed in Documents." [compact]="true" />
+  } @else if (visible().length) {
     <ul class="divide-y divide-line">
-      @for (source of sources(); track source.id) {
+      @for (source of visible(); track source.id) {
         <li class="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
           <div class="flex min-w-0 flex-1 basis-64 items-start gap-3">
             <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-signal-wash text-signal-ink">
@@ -147,7 +159,7 @@
                   <span> · {{ source.sourceUrl }}</span>
                 }
                 @if (source.status === 'READY') {
-                  <span> · {{ source.chunkCount | num }} passages · {{ source.charCount | num }} characters</span>
+                  <span> · {{ source.chunkCount | num }} {{ source.chunkCount === 1 ? 'passage' : 'passages' }} · {{ source.charCount | num }} {{ source.charCount === 1 ? 'character' : 'characters' }}</span>
                 }
               </p>
               @if (source.errorMessage) {
@@ -159,7 +171,7 @@
             </div>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" class="btn btn-xs btn-quiet" [disabled]="!!working() || !!editor()" [attr.aria-label]="'Edit ' + source.name" (click)="edit(source)">Edit</button>
+            <button type="button" class="btn btn-xs btn-quiet" [disabled]="!!working() || !!editor() || !!queue().length || !!picker()?.writing()" [attr.aria-label]="'Edit ' + source.name" (click)="edit(source)">Edit</button>
             @if (source.status === 'FAILED' || source.status === 'READY') {
               <button type="button" class="btn btn-xs btn-quiet" [disabled]="!!working() || !!editor() || detail.busy()"
                 [attr.aria-label]="'Reprocess ' + source.name" (click)="reprocess(source)">{{ source.status === 'FAILED' ? 'Retry' : 'Reprocess' }}</button>
@@ -176,7 +188,7 @@
 </section>
 
 <section class="panel mt-4 min-w-0">
-  <div class="panel-head"><h2 class="panel-title">Test retrieval</h2></div>
+  <div class="panel-head"><h2 class="panel-title">Search knowledge and documents</h2></div>
   <div class="panel-body space-y-3">
     <form (submit)="$event.preventDefault(); search()" class="flex flex-wrap items-end gap-2" novalidate>
       <div class="field min-w-0 flex-1 basis-64">
@@ -195,7 +207,7 @@
       <app-error-state title="Search failed" [message]="message" [retryable]="false" />
     }
     @if (searchResult(); as result) {
-      <p class="text-sm text-ink-2" role="status">{{ retrievalModes[result.mode].label }} · {{ result.results.length }} passages</p>
+      <p class="text-sm text-ink-2" role="status">{{ retrievalModes[result.mode].label }} · {{ result.results.length }} {{ result.results.length === 1 ? 'passage' : 'passages' }}</p>
       @for (passage of result.results; track $index) {
         <article class="rounded-lg border border-line p-3">
           <h3 class="break-words text-sm font-semibold">{{ passage.sourceName }}</h3>

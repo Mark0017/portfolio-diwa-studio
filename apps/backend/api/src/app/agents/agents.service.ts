@@ -23,6 +23,9 @@ import type {
 
 const TARGETS: DeploymentTarget[] = ['portfolio', 'embed', 'orb'];
 
+/** New agents can talk as well as chat. Nothing is reachable by visitors until it is published. */
+const NEW_AGENT_VOICE = { enabled: true };
+
 @Injectable()
 export class AgentsService {
   private readonly logger = new Logger(AgentsService.name);
@@ -79,7 +82,7 @@ export class AgentsService {
         avatarUrl: row.avatarUrl,
         category: row.category,
         status: row.status,
-        model: row.configuration?.model ?? null,
+        model: row.modelKeys.find((key) => key.channel === 'TEXT')?.model ?? row.configuration?.model ?? null,
         voiceEnabled: agent?.config.voice.enabled ?? false,
         primaryColor: agent?.config.appearance.primaryColor ?? null,
         deployment: {
@@ -141,7 +144,8 @@ export class AgentsService {
 
   async create(dto: CreateAgentDto) {
     const slug = await this.uniqueSlug(dto.slug || dto.name);
-    const configData = this.buildConfigData(dto.config ?? {}, undefined);
+    const model = dto.config?.model ?? this.gemini.registry.defaultTextModel;
+    const configData = this.buildConfigData({ ...dto.config, model }, undefined);
     const deploymentData = this.buildDeploymentData(dto.deployment ?? {}, undefined);
 
     const created = await this.prisma.agent.create({
@@ -153,8 +157,11 @@ export class AgentsService {
         category: dto.category || null,
         useCase: dto.useCase ?? null,
         features: cleanList(dto.features),
+        language: dto.language ?? null,
+        contactName: dto.contactName || null,
+        contactEmail: dto.contactEmail ?? null,
         status: dto.status ?? 'INACTIVE',
-        configuration: { create: { model: this.gemini.registry.defaultTextModel, ...configData } },
+        configuration: { create: { ...configData, model } },
         deployment: { create: deploymentData },
       },
     });
@@ -173,6 +180,9 @@ export class AgentsService {
     if (dto.category !== undefined) data.category = dto.category || null;
     if (dto.useCase !== undefined) data.useCase = dto.useCase || null;
     if (dto.features !== undefined) data.features = cleanList(dto.features);
+    if (dto.language !== undefined) data.language = dto.language;
+    if (dto.contactName !== undefined) data.contactName = dto.contactName || null;
+    if (dto.contactEmail !== undefined) data.contactEmail = dto.contactEmail;
     if (dto.status !== undefined) data.status = dto.status;
 
     await this.prisma.agent.update({ where: { id }, data });
@@ -214,7 +224,7 @@ export class AgentsService {
     return this.update(id, { status });
   }
 
-  /** Copies an agent, its configuration and its knowledge. The copy starts inactive and private. */
+  /** Copies an agent, its configuration, its knowledge and its integrations. The copy starts inactive and private. */
   async duplicate(id: string) {
     const source = await this.prisma.agent.findUnique({ where: { id }, include: AGENT_FULL_INCLUDE });
     if (!source || !source.configuration) throw new NotFoundException('Agent not found.');
@@ -230,6 +240,9 @@ export class AgentsService {
         category: source.category,
         useCase: source.useCase,
         features: source.features,
+        language: source.language,
+        contactName: source.contactName,
+        contactEmail: source.contactEmail,
         status: 'INACTIVE',
         configuration: {
           create: {
@@ -248,6 +261,7 @@ export class AgentsService {
       },
     });
     await this.copyKnowledge(id, copy.id);
+    await this.copyIntegrations(id, copy.id);
     await this.activity.log('agent.duplicated', 'agent', copy.id, `Duplicated "${source.name}"`);
     return this.getDetail(copy.id);
   }
@@ -276,6 +290,13 @@ export class AgentsService {
         SELECT gen_random_uuid(), ${newId}::uuid, ${toAgentId}::uuid, chunk_index, content, embedding, now()
         FROM knowledge_chunks WHERE source_id = ${src.id}::uuid`;
     }
+  }
+
+  private async copyIntegrations(fromAgentId: string, toAgentId: string) {
+    const rows = await this.prisma.agentIntegration.findMany({ where: { agentId: fromAgentId }, orderBy: { createdAt: 'asc' } });
+    await this.prisma.agentIntegration.createMany({
+      data: rows.map(({ provider, name, whenToUse, settings, enabled }) => ({ agentId: toAgentId, provider, name, whenToUse, settings, enabled })),
+    });
   }
 
   async remove(id: string) {
@@ -349,7 +370,7 @@ export class AgentsService {
     if (dto.maxOutputTokens !== undefined) data['maxOutputTokens'] = dto.maxOutputTokens;
     if (dto.historyLimit !== undefined) data['historyLimit'] = dto.historyLimit;
     if (dto.voice !== undefined || !stored) {
-      data['voice'] = sanitizeVoice(mergeJson(stored?.voice, dto.voice), this.gemini.registry);
+      data['voice'] = sanitizeVoice(mergeJson(stored ? stored.voice : NEW_AGENT_VOICE, dto.voice), this.gemini.registry);
     }
     if (dto.appearance !== undefined || !stored) {
       data['appearance'] = sanitizeAppearance(mergeJson(stored?.appearance, dto.appearance));

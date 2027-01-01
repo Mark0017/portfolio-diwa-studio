@@ -43,8 +43,8 @@ describe('VoiceThread', () => {
     thread.sync(true);
     thread.sync(true);
     expect(chat.addVoiceTurn.mock.calls).toEqual([
-      ['user', 'What plans do you have?'],
-      ['assistant', 'Starter and Pro.'],
+      ['user', 'What plans do you have?', false],
+      ['assistant', 'Starter and Pro.', false],
     ]);
   });
 
@@ -64,7 +64,7 @@ describe('VoiceThread', () => {
     expect(chat.addVoiceTurn).not.toHaveBeenCalled();
     voice.phase.set('error');
     thread.sync(true);
-    expect(chat.addVoiceTurn).toHaveBeenCalledWith('user', 'Tell me about');
+    expect(chat.addVoiceTurn).toHaveBeenCalledWith('user', 'Tell me about', false);
   });
 
   it('keeps voice turns out of the thread when transcripts are hidden', () => {
@@ -72,6 +72,13 @@ describe('VoiceThread', () => {
     voice.transcript.set([turn(1, 'user', 'Hi')]);
     thread.sync(false);
     expect(chat.addVoiceTurn).not.toHaveBeenCalled();
+  });
+
+  it('always keeps what the visitor typed, even when transcripts are hidden', () => {
+    const { voice, chat, thread } = setup();
+    voice.transcript.set([turn(1, 'assistant', 'Hello', false), { ...turn(2, 'user', 'Which is cheapest?'), typed: true }]);
+    thread.sync(false);
+    expect(chat.addVoiceTurn.mock.calls).toEqual([['user', 'Which is cheapest?', true]]);
   });
 
   it("hands the voice session's conversation to the chat once per session", () => {

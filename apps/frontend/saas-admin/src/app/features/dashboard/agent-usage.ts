@@ -10,7 +10,7 @@ import { compactNumber, formatNumber } from '../../shared/utils/format';
   imports: [RouterLink],
   template: `
     @if (!rows().length) {
-      <p class="py-6 text-sm text-ink-2">No agent has had a conversation yet. Test one in the playground to see usage here.</p>
+      <p class="py-6 text-sm text-ink-2">No agent has had a conversation yet. Send a test message to see usage here.</p>
     } @else {
       <ul class="space-y-4">
         @for (row of rows(); track row.agentId) {

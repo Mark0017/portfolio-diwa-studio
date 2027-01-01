@@ -18,7 +18,7 @@ export interface UsageRecord {
   errorCode?: string | null;
 }
 
-/** Records real usage reported by Gemini. Never throws (usage logging must not break chats). */
+/** Records provider-reported usage. Never throws (usage logging must not break chats). */
 @Injectable()
 export class UsageService {
   private readonly logger = new Logger(UsageService.name);

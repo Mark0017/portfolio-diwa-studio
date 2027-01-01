@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
   ActivatedRoute,
@@ -16,6 +16,7 @@ import {
 } from '@angular/router';
 import {
   EMPTY,
+  of,
   Subject,
   catchError,
   combineLatest,
@@ -25,6 +26,7 @@ import {
   startWith,
   switchMap,
 } from 'rxjs';
+import { AgentDetailState } from '../agents/detail/agent-detail.state';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { AgentsApi } from '../../shared/api/agents-api';
 import { ConversationsApi } from '../../shared/api/conversations-api';
@@ -76,7 +78,12 @@ export class ConversationList {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly retry$ = new Subject<void>();
-  private readonly filters$ = this.route.queryParamMap.pipe(map(readFilters));
+  private readonly detail = inject(AgentDetailState, { optional: true });
+  protected readonly scopedId = this.detail?.agent()?.id;
+  private readonly filters$ = this.route.queryParamMap.pipe(map((params) => {
+    const filters = readFilters(params);
+    return this.scopedId ? { ...filters, agentId: this.scopedId } : filters;
+  }));
 
   protected readonly filters = toSignal(this.filters$, {
     initialValue: readFilters(this.route.snapshot.queryParamMap),
@@ -92,7 +99,7 @@ export class ConversationList {
 
   protected readonly hasFilters = computed(() => {
     const { agentId, source, channel } = this.filters();
-    return Boolean(agentId || source || channel);
+    return Boolean((!this.scopedId && agentId) || source || channel);
   });
   protected readonly missingAgent = computed(() => {
     const { agentId } = this.filters();
@@ -100,8 +107,10 @@ export class ConversationList {
   });
 
   constructor() {
-    this.loadAgents();
-    combineLatest([this.filters$, this.retry$.pipe(startWith(undefined))])
+    if (!this.scopedId) this.loadAgents();
+    else this.agentsLoading.set(false);
+    const activity = this.detail ? toObservable(this.detail.activity) : of(0);
+    combineLatest([this.filters$, this.retry$.pipe(startWith(undefined)), activity])
       .pipe(
         switchMap(([filters]) => {
           this.loading.set(true);
@@ -180,7 +189,7 @@ export class ConversationList {
       relativeTo: this.route,
       replaceUrl,
       queryParams: {
-        agentId: agentId || null,
+        agentId: this.scopedId ? null : agentId || null,
         source: source || null,
         channel: channel || null,
         page: page > 1 ? page : null,

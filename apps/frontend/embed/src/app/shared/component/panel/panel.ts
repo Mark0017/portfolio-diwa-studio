@@ -18,7 +18,7 @@ import { WidgetApi } from '../../../services/widget-api/widget-api';
 import type { PublicAgent } from '../../models/interface/agent.interface';
 import type { ChatMessage } from '../../models/interface/chat.interface';
 import type { VoiceState } from '../../models/interface/voice.interface';
-import { withCaption } from '../../utils/voice-chat';
+import { liveEntries, withCaption } from '../../utils/voice-chat';
 import { Composer } from '../composer/composer';
 import { Icon } from '../icon/icon';
 import { StatusIndicator } from '../status-indicator/status-indicator';
@@ -94,10 +94,16 @@ export class Panel {
    */
   protected readonly liveTurns = computed<ChatMessage[]>(() => {
     if (!this.showVoiceText()) return [];
-    const turns = this.voice
-      .transcript()
-      .filter((e) => !e.final && e.text.trim())
-      .map((e) => ({ id: `live-${e.id}`, role: e.role, text: e.text, status: 'streaming' as const, createdAt: 0, voice: true }));
+    const turns = liveEntries(this.voice.transcript())
+      .filter((e) => e.text.trim())
+      .map((e) => ({
+        id: `live-${e.id}`,
+        role: e.role,
+        text: e.text,
+        status: e.final ? ('done' as const) : ('streaming' as const),
+        createdAt: 0,
+        voice: !e.typed,
+      }));
     return withCaption(turns, this.voice.caption());
   });
   protected readonly suggestions = computed(() => this.agent().appearance.suggestedQuestions ?? []);
@@ -177,8 +183,9 @@ export class Panel {
     this.focusComposer();
   }
 
+  /** During a call the message joins the call, and the agent answers it aloud. */
   protected onSend(text: string): void {
-    if (this.chat.send(text)) {
+    if (this.voiceActive() ? this.voice.sendText(text) : this.chat.send(text)) {
       this.chat.draft.set('');
       this.stick = true;
       this.showJump.set(false);

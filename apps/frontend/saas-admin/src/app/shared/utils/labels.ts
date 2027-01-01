@@ -40,7 +40,7 @@ export const TARGET_STATUS: Record<TargetStatus, TargetStatusInfo> = {
   },
   'not-public': {
     label: 'Private',
-    explanation: 'Not live: public access is turned off in Deployment.',
+    explanation: 'Not live: public access is turned off in Security.',
     tone: 'idle',
   },
   disabled: { label: 'Off', explanation: 'Not live: this channel is turned off.', tone: 'idle' },
@@ -51,7 +51,7 @@ export const TARGET_STATUS: Record<TargetStatus, TargetStatusInfo> = {
   },
   'voice-disabled': {
     label: 'Voice off',
-    explanation: 'Not live: voice is turned off for this agent. Enable it in the Voice tab.',
+    explanation: 'Not live: voice is turned off for this agent. Enable it under AI models.',
     tone: 'warn',
   },
 };

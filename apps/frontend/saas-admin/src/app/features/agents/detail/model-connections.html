@@ -1,0 +1,62 @@
+<section class="panel mb-4 space-y-4 p-4 sm:p-6" aria-labelledby="models-heading">
+  <div>
+    <h2 class="section-title" id="models-heading">AI models</h2>
+    <p class="mt-1 text-sm text-ink-2">Chat and voice use DIWA by default. You can change each one independently.</p>
+  </div>
+  @for (channel of channels(); track channel.id) {
+    <section class="space-y-3 rounded-xl border border-line p-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <i class="bi text-signal-ink" [class]="channel.icon" aria-hidden="true"></i>
+        <h3 class="font-semibold">{{ channel.title }}</h3>
+        <span class="pill" [class]="channel.key ? 'pill-live' : 'pill-idle'">{{ channel.key ? 'Your key' : 'Default AI' }}</span>
+        <span class="ml-auto break-all text-xs font-medium text-ink-2">{{ channel.model }}</span>
+      </div>
+      <p class="text-sm text-ink-2">{{ channel.description }}</p>
+      @if (!channel.key && catalog()?.geminiConfigured === false) {
+        <p class="rounded-lg bg-amber-wash p-2 text-xs text-amber-ink">The default Gemini key is missing on this server.</p>
+      }
+      @if (editing() === channel.id) {
+        <form [formGroup]="form" (ngSubmit)="save(channel.id, channel.key)" novalidate>
+          <fieldset class="grid min-w-0 gap-3" [disabled]="detail.busy()">
+            @if (channel.id === 'TEXT') {
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="field"><span class="field-label">Provider</span>
+                  <select class="select w-full" formControlName="provider" (change)="changeProvider()">
+                    @for (p of providers(); track p.id) { <option [value]="p.id">{{ p.label }}</option> }
+                  </select>
+                </label>
+                <label class="field"><span class="field-label">Chat model</span>
+                  <select class="select w-full" formControlName="model">
+                    @for (id of models(); track id) { <option [value]="id">{{ id }}</option> }
+                  </select>
+                </label>
+              </div>
+            }
+            <label class="field">
+              <span class="field-label">{{ channel.id === 'VOICE' ? 'Google Gemini' : form.controls.provider.value === 'openai' ? 'OpenAI' : 'Anthropic' }} API key</span>
+              <input type="password" class="input w-full" autocomplete="new-password" spellcheck="false" maxlength="1000" formControlName="apiKey"
+                [placeholder]="reuse(channel.key) ? 'Leave blank to keep the saved key' : 'Paste your API key'" />
+            </label>
+            <p class="field-hint">Your key is encrypted on the server. The provider receives instructions, conversation history and relevant knowledge. Your account pays for requests.</p>
+            <div class="flex gap-2">
+              <button class="btn btn-sm btn-primary" type="submit">Save provider</button>
+              <button class="btn btn-sm btn-quiet" type="button" (click)="edit(null)">Cancel</button>
+            </div>
+          </fieldset>
+        </form>
+      } @else {
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary btn-sm" type="button" (click)="edit(channel.id, channel.key)"
+            [disabled]="!!editing() || detail.busy() || (channel.id === 'TEXT' && !providers().length)">
+            <i class="bi bi-key" aria-hidden="true"></i>{{ channel.key ? 'Change provider key' : 'Use my own key' }}
+          </button>
+          @if (channel.key) {
+            <button type="button" class="btn btn-quiet btn-sm" [disabled]="!!editing() || detail.busy()" (click)="reset(channel.id)">Use default</button>
+          }
+        </div>
+      }
+    </section>
+  }
+  @if (error(); as issue) { <p class="field-error" role="alert">{{ issue }}</p> }
+  <p class="field-hint">Document indexing and semantic search use the server’s Gemini account.</p>
+</section>

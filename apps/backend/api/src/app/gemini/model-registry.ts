@@ -27,6 +27,12 @@ export interface ModelInfo {
    * removed it in Gemini 4 Live and 3.8 Live and says to omit the setting there.
    */
   supportsAffectiveDialog?: boolean;
+  /**
+   * Live models: whether reported token counts match what was sent, so that a limit in tokens can be
+   * set (see rereadLimit). Gemini 4 Live reported 2-3 times as many in our tests (2026-12-31): the
+   * same limit would make it forget far too early. Leave unset for models that were not tested.
+   */
+  exactTokenCounts?: boolean;
 }
 
 const ALL_LEVELS: ThinkingLevelName[] = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'];
@@ -105,13 +111,32 @@ export const DEFAULT_TEXT_MODELS: ModelInfo[] = [
   },
 ];
 
+/**
+ * Text models to try, in order, when an agent's own model is out of quota or overloaded (both vary
+ * by model). The first is a step up from the default; the rest keep visitors answered. Gemini 4 Neon
+ * and Carbon are left out on purpose: they have no free tier and cost several times more.
+ */
+export const FALLBACK_TEXT_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+
 export const DEFAULT_LIVE_MODELS: ModelInfo[] = [
+  {
+    id: 'gemini-live-1',
+    label: 'Gemini Live 1',
+    kind: 'live',
+    stage: 'stable',
+    description: 'Recommended for voice. Uses the fewest tokens, and what it reads again during a call is discounted.',
+    thinkingLevels: ALL_LEVELS,
+    defaultThinkingLevel: null,
+    supportsSampling: false,
+    supportsLanguageCode: true,
+    exactTokenCounts: true,
+  },
   {
     id: 'gemini-4-live',
     label: 'Gemini 4 Live',
     kind: 'live',
     stage: 'stable',
-    description: 'Native-audio real-time voice model. Recommended for the voice orb.',
+    description: 'Native-audio real-time voice model. Same prices as Gemini Live 1, without the discount.',
     thinkingLevels: ALL_LEVELS,
     defaultThinkingLevel: null,
     supportsSampling: false,
@@ -187,6 +212,7 @@ export const PREBUILT_VOICES: PrebuiltVoice[] = [
   { name: 'Sulafat', gender: 'Female', style: 'Warm' },
 ];
 
+/** Languages an agent can be set to, for chat and voice. */
 export const VOICE_LANGUAGES: Array<{ code: string; label: string }> = [
   { code: 'en-US', label: 'English (US)' },
   { code: 'en-GB', label: 'English (UK)' },

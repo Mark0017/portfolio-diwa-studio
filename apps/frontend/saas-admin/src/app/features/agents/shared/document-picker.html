@@ -1,0 +1,68 @@
+<div class="space-y-4">
+  <p class="text-sm text-ink-2">
+    Add a résumé, profile, price list or policy. The agent may share these details with visitors, so leave out private information.
+  </p>
+
+  <label
+    class="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal"
+    [class]="dragging() ? 'border-signal bg-signal-wash' : 'border-line-strong bg-mist hover:border-ink-3'"
+    [class.opacity-60]="full()"
+    (dragover)="dragOver($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="drop($event)"
+  >
+    <i class="bi bi-cloud-arrow-up text-3xl text-signal-ink" aria-hidden="true"></i>
+    <span class="font-semibold text-ink">Drop files here or <span class="text-signal-ink underline underline-offset-3">choose files</span></span>
+    <span id="document-hint" class="text-sm text-ink-3">{{ types }} · up to 10 MB each · up to {{ max }} {{ existingAgent() ? 'per upload' : 'documents' }}</span>
+    <input #input type="file" multiple class="sr-only" [accept]="accepted" [disabled]="full() || disabled()" aria-describedby="document-hint" (change)="choose(input)" />
+  </label>
+
+  @if (problems().length) {
+    <ul role="alert" class="space-y-1">
+      @for (problem of problems(); track $index) {
+        <li class="field-error break-words">{{ problem }}</li>
+      }
+    </ul>
+  }
+
+  @if (writing()) {
+    <form [formGroup]="note" class="space-y-4 rounded-xl border border-line bg-mist p-4" (ngSubmit)="addNote()" novalidate>
+      <div class="field">
+        <label class="field-label" for="note-name">Title</label>
+        <input id="note-name" class="input w-full" formControlName="name" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="note-content">Text</label>
+        <textarea id="note-content" class="textarea w-full" rows="8" formControlName="content"></textarea>
+      </div>
+      @if (noteError(); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-sm btn-primary">Add note</button>
+        <button type="button" class="btn btn-sm btn-quiet" (click)="closeNote()">Cancel</button>
+      </div>
+    </form>
+  } @else {
+    <button type="button" class="btn btn-sm btn-quiet" [disabled]="full()" (click)="writing.set(true)">
+      <i class="bi bi-pencil-square" aria-hidden="true"></i> Or paste text as a note
+    </button>
+  }
+
+  @if (documents().length) {
+    <ul class="divide-y divide-line rounded-xl border border-line" aria-label="Documents to add">
+      @for (document of documents(); track document.id) {
+        <li class="flex items-center gap-3 px-4 py-3">
+          <i class="bi text-lg text-signal-ink" [class]="document.file ? 'bi-file-earmark-text' : 'bi-sticky'" aria-hidden="true"></i>
+          <span class="min-w-0 flex-1">
+            <span class="block break-words text-sm font-semibold text-ink">{{ document.name }}</span>
+            <span class="text-xs text-ink-3">{{ document.file ? (document.file.size | fileSize) : 'Note' }}</span>
+          </span>
+          <button type="button" class="btn btn-xs btn-quiet text-danger-ink" [attr.aria-label]="'Remove ' + document.name" (click)="remove(document.id)">
+            <i class="bi bi-trash3" aria-hidden="true"></i>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>
