@@ -26,6 +26,10 @@ const HANGOVER_MS = 650;
 /** Speech shorter than this (coughs, clicks) does not trigger "Thinking…". */
 const MIN_UTTERANCE_MS = 320;
 const REPLY_TIMEOUT_MS = 8_000;
+/** Anything below this is silence: a working microphone picks up more, even from a quiet voice. */
+const HEARD_RMS = 0.0005;
+/** Listening this long without hearing anything suggests the wrong microphone is in use. */
+const SILENT_MIC_MS = 8_000;
 const TOOL_TIMEOUT_MS = 25_000;
 const READY_TIMEOUT_MS = 15_000;
 /** Gap tolerated between reply chunks before "Speaking…" ends. */
@@ -123,6 +127,10 @@ export class VoiceClient implements OnDestroy {
   private voiceFrames = 0;
   private silenceMs = 0;
   private utteranceMs = 0;
+
+  /** How long the call has listened without hearing anything; null once it has. */
+  private unheardMs: number | null = 0;
+  private silentNotice: string | null = null;
 
   private nextEntryId = 1;
   private turnUserId: number | null = null;
@@ -354,8 +362,26 @@ export class VoiceClient implements OnDestroy {
     if (!this.streaming) return;
     this.trackActivity(frame.rms);
     if (this.mutedSig()) return;
+    this.checkMicrophone(frame.rms);
     const ws = this.ws;
     if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < MAX_SOCKET_BUFFER) ws.send(frame.pcm);
+  }
+
+  /** A virtual or switched-off microphone sends pure silence: say so, instead of listening forever. */
+  private checkMicrophone(rms: number): void {
+    if (this.unheardMs === null) return;
+    if (rms >= HEARD_RMS) {
+      this.unheardMs = null;
+      if (this.silentNotice && this.noticeSig() === this.silentNotice) this.noticeSig.set(null);
+      return;
+    }
+    if (this.silentNotice || this.state() !== 'listening') return;
+    this.unheardMs += FRAME_MS;
+    if (this.unheardMs < SILENT_MIC_MS) return;
+    const name = this.mic?.label;
+    this.silentNotice = `I can't hear you. ${name ? `Your browser is using "${name}", which` : 'Your microphone'} is silent. Choose another microphone in your browser's settings, then start again.`;
+    this.noticeSig.set(this.silentNotice);
+    this.announce(this.silentNotice);
   }
 
   private onAudio(data: ArrayBuffer): void {
@@ -507,6 +533,8 @@ export class VoiceClient implements OnDestroy {
     this.voiceFrames = 0;
     this.silenceMs = 0;
     this.utteranceMs = 0;
+    this.unheardMs = 0;
+    this.silentNotice = null;
   }
 
   /** Fails during setup: release everything and show the issue. */

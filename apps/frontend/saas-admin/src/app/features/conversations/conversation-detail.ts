@@ -59,6 +59,10 @@ export class ConversationDetailPage {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly fromAgent = this.route.snapshot.queryParamMap.get('fromAgent');
+  protected readonly backLink = this.fromAgent
+    ? ['/agents', this.fromAgent, 'conversations']
+    : ['/conversations'];
   private readonly retry$ = new Subject<void>();
 
   protected readonly conversation = signal<ConversationDetail | null>(null);
@@ -111,7 +115,7 @@ export class ConversationDetailPage {
     const confirmed = await this.confirm.confirm({
       title: 'Delete conversation?',
       message:
-        'This permanently deletes the transcript and its recorded usage.',
+        'This permanently deletes the transcript. Usage totals are retained.',
       confirmLabel: 'Delete conversation',
       tone: 'danger',
     });
@@ -133,7 +137,7 @@ export class ConversationDetailPage {
         next: () => {
           this.toast.success('Conversation deleted');
           if (this.conversation()?.id === id) {
-            void this.router.navigate(['/conversations'], {
+            void this.router.navigate(this.backLink, {
               queryParamsHandling: 'preserve',
               replaceUrl: true,
             });

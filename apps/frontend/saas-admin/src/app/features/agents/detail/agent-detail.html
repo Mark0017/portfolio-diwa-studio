@@ -22,6 +22,10 @@
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn btn-sm btn-quiet" [attr.aria-expanded]="showTest()" aria-controls="test-chat"
+        (click)="toggleTest()">
+        <i class="bi bi-chat-square-dots" aria-hidden="true"></i> {{ showTest() ? 'Hide test chat' : 'Show test chat' }}
+      </button>
       <button
         type="button"
         class="btn btn-sm"
@@ -42,20 +46,18 @@
     </div>
   </header>
 
-  <nav aria-label="Agent settings" class="scroll-thin mb-5 flex max-w-full gap-1 overflow-x-auto border-b border-line px-1">
+  <nav aria-label="Agent settings" class="agent-tabs scroll-thin">
     @for (tab of tabs; track tab.path) {
-      <a
-        [routerLink]="[tab.path]"
-        #activeLink="routerLinkActive"
-        routerLinkActive="border-signal text-signal-ink"
-        [class.border-transparent]="!activeLink.isActive"
-        [class.text-ink-2]="!activeLink.isActive"
-        ariaCurrentWhenActive="page"
-        class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold hover:bg-white/70 hover:text-ink focus-visible:outline-offset-[-2px]"
-      >
-        <i class="bi" [class]="tab.icon" aria-hidden="true"></i> {{ tab.label }}
+      <a #item [routerLink]="[tab.path]" routerLinkActive="current" ariaCurrentWhenActive="page" (isActiveChange)="$event && revealTab(item)">
+        <i class="bi" [class]="tab.icon" aria-hidden="true"></i>{{ tab.label }}
       </a>
     }
   </nav>
-  <router-outlet />
+
+  <div class="workspace" [class.testing]="showTest()">
+    <div class="agent-content @container min-w-0"><router-outlet /></div>
+    <aside id="test-chat" class="test-panel" aria-label="Test agent" [hidden]="!showTest()">
+      <app-agent-playground [(voice)]="testVoice" />
+    </aside>
+  </div>
 }

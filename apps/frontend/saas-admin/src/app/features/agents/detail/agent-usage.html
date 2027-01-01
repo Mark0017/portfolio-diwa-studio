@@ -1,0 +1,156 @@
+<section class="panel min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby="usage-heading">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 id="usage-heading" class="section-title">Usage</h2>
+      <p class="mt-1 text-xs text-ink-2">Manila time · Includes test conversations</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="inline-flex gap-1 rounded-xl bg-mist p-1" role="group" aria-label="Usage period">
+        @for (range of [7, 30, 90]; track range) {
+          <button class="btn btn-sm border-0" [class]="days() === range ? 'bg-white text-signal-ink shadow-sm' : 'btn-ghost text-ink-2'"
+            [attr.aria-pressed]="days() === range" (click)="changeRange(range)">{{ range }} days</button>
+        }
+      </div>
+      <button type="button" class="btn btn-quiet btn-sm" [disabled]="!report.hasValue()" (click)="download(report.value()!)">
+        <i class="bi bi-download" aria-hidden="true"></i> Download CSV
+      </button>
+      <button class="btn btn-quiet btn-sm btn-square" aria-label="Refresh usage" (click)="report.reload()">
+        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+  @if (report.error(); as issue) {
+    <app-error-state title="Could not load usage" [message]="error(issue)" (retry)="report.reload()" />
+  } @else if (report.value(); as data) {
+    @let overview = view()!;
+    @let selected = data.selected;
+    <section class="block-card">
+      <h3>{{ overview.month }} so far <span class="ml-1 text-xs font-normal text-ink-3">Day {{ data.month.day }} of {{ data.month.length }}</span></h3>
+      <div class="mt-3 grid grid-cols-2 gap-4 @min-[40rem]:grid-cols-4">
+        @for (metric of metrics; track metric.key) {
+          <div>
+            <div class="text-sm text-ink-2">{{ metric.label }}</div>
+            <div class="num mt-1 text-xl font-semibold" [title]="data.month.current[metric.key] | num">{{ data.month.current[metric.key] | compact }}</div>
+            <div class="mt-1 text-xs text-ink-3">Last month {{ data.month.previous[metric.key] | compact }}</div>
+          </div>
+        }
+      </div>
+      @if (data.month.current.totalTokens) {
+        <p class="mt-3 text-xs text-ink-2">At this pace, about {{ overview.forecast | compact }} tokens by month end.</p>
+      }
+    </section>
+    <div class="flex flex-wrap justify-between gap-1 text-xs font-medium text-ink-2">
+      <span>{{ shortDate(data.daily[0].date) }} – {{ shortDate(data.daily[data.daily.length - 1].date) }} · {{ days() }} days</span>
+      @if (data.lifetime.lastActivity) { <span>Last activity {{ time(data.lifetime.lastActivity) }}</span> }
+    </div>
+    <div class="metrics grid grid-cols-2 gap-3 @min-[40rem]:grid-cols-4">
+      <div><span>Conversations</span><strong>{{ selected.conversations | num }}</strong></div>
+      <div><span>AI tokens</span><strong [title]="selected.totalTokens | num">{{ selected.totalTokens | compact }}</strong></div>
+      <div><span>AI requests</span><strong>{{ selected.requests | num }}</strong></div>
+      <div><span>Voice time</span><strong>{{ selected.voiceMs ? duration(selected.voiceMs) : '0 min' }}</strong></div>
+    </div>
+    <section class="block-card">
+      <h3>Over time</h3>
+      <div class="mt-3 grid gap-5 @min-[36rem]:grid-cols-2">
+        @for (chart of overview.charts; track chart.key) {
+          <figure class="min-w-0 text-xs text-ink-2">
+            <figcaption class="flex flex-wrap justify-between gap-1">
+              <span>{{ chart.label }}</span>
+              @if (focusedDay() !== null) {
+                @let point = data.daily[focusedDay()!];
+                <strong>{{ shortDate(point.date) }} · {{ point[chart.key] | num }}</strong>
+              }
+            </figcaption>
+            <div class="bars" role="group" [attr.aria-label]="chart.label + '. Use the arrow keys to explore days.'" (pointerleave)="focusedDay.set(null)">
+              @for (day of data.daily; track day.date; let i = $index) {
+                <button type="button" [attr.aria-label]="shortDate(day.date) + ', ' + (day[chart.key] | num)"
+                  [attr.tabindex]="tabStop() === i ? 0 : -1" (keydown)="navigateChart($event, i)"
+                  (pointerenter)="focusedDay.set(i)" (focus)="tabStop.set(i); focusedDay.set(i)" (blur)="focusedDay.set(null)"
+                  (click)="focusedDay.set(i)" [class.highlight]="focusedDay() === i">
+                  <span [style.background]="chart.color" [style.height.%]="day[chart.key] * 100 / chart.max"></span>
+                </button>
+              }
+            </div>
+            <div class="mt-1 flex justify-between text-ink-3">
+              <span>{{ shortDate(data.daily[0].date) }}</span><span>{{ shortDate(data.daily[data.daily.length - 1].date) }}</span>
+            </div>
+          </figure>
+        }
+      </div>
+    </section>
+    <div class="grid gap-4 @min-[43rem]:grid-cols-2">
+      <section class="block-card">
+        <h3 class="mb-4">Where conversations happen</h3>
+        <app-source-breakdown [data]="overview.sources" />
+        <a class="link-signal mt-4 inline-block text-xs" routerLink="../conversations">Open conversations →</a>
+      </section>
+      <section class="block-card">
+        <h3>AI usage</h3>
+        <div class="overflow-x-auto">
+          <table class="tokens num w-full text-right text-xs">
+            <thead><tr><th class="text-left">Type</th><th>Input</th><th>Output</th><th>Total</th></tr></thead>
+            <tbody>
+              @for (row of data.byType; track row.type) {
+                <tr><td class="text-left">{{ types[row.type] }}<span class="block text-ink-3">{{ row.requests | num }} requests</span></td>
+                  <td>{{ row.inputTokens | num }}</td><td>{{ row.outputTokens | num }}</td><td>{{ row.totalTokens | num }}</td></tr>
+              }
+            </tbody>
+            <tfoot><tr class="font-semibold"><td class="text-left">Total</td>
+              <td>{{ selected.inputTokens | num }}</td><td>{{ selected.outputTokens | num }}</td><td>{{ selected.totalTokens | num }}</td></tr></tfoot>
+          </table>
+        </div>
+        <p class="mt-3 text-xs text-ink-3">Input includes instructions, knowledge and messages. Output includes replies and reported reasoning. Totals use provider counts.</p>
+      </section>
+      <section class="block-card">
+        <h3>Speed and reliability</h3>
+        <dl class="mt-4 space-y-2 text-sm text-ink-2">
+          <div class="flex justify-between"><dt>Average chat reply</dt><dd>{{ duration(selected.avgChatMs) }}</dd></div>
+          <div class="flex justify-between"><dt>Failed requests</dt><dd>{{ selected.failures | num }}</dd></div>
+        </dl>
+      </section>
+      <section class="block-card">
+        <h3>Busiest hours</h3>
+        <div class="mt-4 flex gap-0.5">
+          @for (value of data.hours; track $index) {
+            <span class="h-6 flex-1 rounded-sm bg-signal" [style.opacity]="overview.peak ? 0.08 + 0.92 * value / overview.peak : 0.08"
+              [title]="hourLabel($index) + ' · ' + value + ' requests'"></span>
+          }
+        </div>
+        <div class="mt-1 flex justify-between text-xs text-ink-3"><span>12 AM</span><span>12 PM</span><span>11 PM</span></div>
+        @if (overview.peak) { <p class="mt-2 text-xs text-ink-2">Peak at {{ hourLabel(data.hours.indexOf(overview.peak)) }} · {{ overview.peak | num }} requests</p> }
+      </section>
+    </div>
+    <section class="block-card scroll-mt-24" #history [attr.aria-busy]="report.isLoading()">
+      <h3>AI request history</h3>
+      <p class="mt-1 text-xs text-ink-2">All time · {{ data.lifetime.tokens | num }} tokens across {{ data.lifetime.requests | num }} requests</p>
+      @if (data.history.length) {
+        <div class="scroll-thin mt-4 overflow-x-auto rounded-lg border border-line">
+          <table class="data-table num">
+            <thead><tr><th>Time · Manila</th><th>Type / Model</th><th>In</th><th>Out</th><th>Total</th><th>Took</th><th>Result</th></tr></thead>
+            <tbody>
+              @for (row of data.history; track row.id) {
+                <tr>
+                  <td>{{ time(row.createdAt) }}</td>
+                  <td>
+                    @if (row.conversationId) {
+                      <a class="link-signal" [routerLink]="['/conversations', row.conversationId]" [queryParams]="{ fromAgent: detail.agent()?.id }">{{ types[row.type] }}</a>
+                    } @else { {{ types[row.type] }} }
+                    {{ row.source ? ' · ' + sources[row.source] : '' }}
+                    <span class="mt-0.5 block text-[.6875rem] text-ink-3">{{ row.model }}</span>
+                  </td>
+                  <td>{{ row.inputTokens | num }}</td><td>{{ row.outputTokens | num }}</td>
+                  <td class="font-semibold">{{ row.totalTokens | num }}</td><td>{{ duration(row.latencyMs) }}</td>
+                  <td><span class="pill" [class]="row.success ? 'pill-live' : 'pill-danger'" [title]="row.errorCode || ''">{{ row.success ? 'Done' : 'Failed' }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="data.page" [total]="selected.requests" [totalPages]="ceil(selected.requests / data.pageSize)"
+          [pageSize]="data.pageSize" noun="requests" (pageChange)="changePage($event, history)" />
+      } @else {
+        <p class="mt-5 text-sm text-ink-2">No requests in this period. Try a chat or voice call to see token counts here.</p>
+      }
+    </section>
+  } @else { <app-skeleton [rows]="6" /> }
+</section>

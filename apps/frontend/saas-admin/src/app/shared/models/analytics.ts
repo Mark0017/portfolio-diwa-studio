@@ -38,3 +38,52 @@ export interface AnalyticsOverview {
   recentActivity: ActivityItem[];
   unreadContactMessages: number;
 }
+
+export type UsageType = 'TEXT_GENERATION' | 'VOICE_SESSION' | 'EMBEDDING';
+
+export interface UsageTotals {
+  requests: number;
+  failures: number;
+  voiceMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
+interface RequestActivity {
+  id: string;
+  createdAt: string;
+  type: UsageType;
+  source: ConversationSource | null;
+  success: boolean;
+  errorCode: string | null;
+}
+
+export interface UsageReport {
+  selected: UsageTotals & { conversations: number; avgChatMs: number | null };
+  daily: (UsageTotals & { date: string; conversations: number })[];
+  byType: (UsageTotals & { type: UsageType })[];
+  bySource: { source: ConversationSource; count: number }[];
+  hours: number[];
+  month: { name: string; day: number; length: number; current: UsageTotals; previous: UsageTotals };
+  lifetime: { requests: number; tokens: number; lastActivity: string | null };
+  page: number;
+  pageSize: number;
+  history: (RequestActivity & {
+    model: string;
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    latencyMs: number | null;
+    conversationId: string | null;
+  })[];
+}
+
+export interface SecurityReport {
+  chat: number;
+  voice: number;
+  failed: number;
+  maxMessages: number;
+  maxVoiceSeconds: number;
+  recent: (RequestActivity & { origin: string | null; device: string | null })[];
+}

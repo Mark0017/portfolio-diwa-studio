@@ -1,7 +1,7 @@
 <app-page-header title="Overview" description="Activity across all your agents, from recorded conversations and usage.">
   @if (playgroundAgent(); as agent) {
-    <a [routerLink]="['/agents', agent.id, 'playground']" class="btn btn-quiet">
-      <i class="bi bi-chat-square-dots" aria-hidden="true"></i> Open playground
+    <a [routerLink]="['/agents', agent.id, 'overview']" [queryParams]="{ test: 'chat' }" class="btn btn-quiet">
+      <i class="bi bi-chat-square-dots" aria-hidden="true"></i> Test agent
     </a>
   }
   <a routerLink="/agents/new" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New agent</a>
@@ -25,7 +25,7 @@
         <div>
           <h2 class="text-2xl font-semibold">Create your first agent</h2>
           <p class="mt-2 max-w-[60ch] text-ink-2">
-            Give it instructions and knowledge, test it in the playground, then switch on the portfolio, chat widget or voice orb when it's ready.
+            Give it instructions and knowledge, test its replies, then switch on the portfolio, chat widget or voice orb when it's ready.
           </p>
         </div>
         <a routerLink="/agents/new" class="btn btn-primary btn-lg"><i class="bi bi-plus-lg" aria-hidden="true"></i> New agent</a>
@@ -167,9 +167,9 @@
           <span><span class="block font-semibold">Manage agents</span><span class="block text-xs text-ink-3">Edit, deploy, duplicate or pause</span></span>
         </a>
         @if (playgroundAgent(); as agent) {
-          <a [routerLink]="['/agents', agent.id, 'playground']" class="quick-action">
+          <a [routerLink]="['/agents', agent.id, 'overview']" [queryParams]="{ test: 'chat' }" class="quick-action">
             <i class="bi bi-chat-square-dots" aria-hidden="true"></i>
-            <span><span class="block font-semibold">Open playground</span><span class="block truncate text-xs text-ink-3">Test {{ agent.name }}</span></span>
+            <span><span class="block font-semibold">Test agent</span><span class="block truncate text-xs text-ink-3">Test {{ agent.name }}</span></span>
           </a>
         }
       </div>
@@ -182,7 +182,7 @@
                 <app-agent-avatar [name]="agent.name" [url]="agent.avatarUrl" [color]="agent.primaryColor" [size]="30" />
                 <a [routerLink]="['/agents', agent.id]" class="min-w-0 flex-1 truncate text-sm font-medium hover:text-signal-ink">{{ agent.name }}</a>
                 <app-agent-status [status]="agent.status" />
-                <a [routerLink]="['/agents', agent.id, 'playground']" class="btn btn-ghost btn-xs" [attr.aria-label]="'Test ' + agent.name">Test</a>
+                <a [routerLink]="['/agents', agent.id, 'overview']" [queryParams]="{ test: 'chat' }" class="btn btn-ghost btn-xs" [attr.aria-label]="'Test ' + agent.name">Test</a>
               </li>
             }
           </ul>

@@ -9,7 +9,7 @@ import { SOURCE_COLORS, SOURCE_LABELS, SOURCE_ORDER } from '../../shared/utils/l
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (total() === 0) {
-      <p class="py-6 text-sm text-ink-2">No conversations yet. Once visitors or the playground start chatting, the split by channel appears here.</p>
+      <p class="py-6 text-sm text-ink-2">No conversations yet. Visitor conversations and tests will appear here by channel.</p>
     } @else {
       <div class="flex h-7 w-full gap-0.5" role="img" [attr.aria-label]="summary()">
         @for (part of parts(); track part.key) {

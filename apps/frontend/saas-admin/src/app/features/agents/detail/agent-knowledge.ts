@@ -1,7 +1,8 @@
 import { HttpEventType } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { filter, firstValueFrom, map, tap, type Subscription } from 'rxjs';
 import { apiErrorMessage } from '../../../core/http/api-error';
 import { ConfirmService } from '../../../core/ui/confirm.service';
@@ -13,14 +14,13 @@ import { EmptyState } from '../../../shared/ui/empty-state';
 import { ErrorState } from '../../../shared/ui/error-state';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { StatusPill } from '../../../shared/ui/status-pill';
+import type { DraftDocument } from '../../../shared/utils/documents';
+import { DocumentPicker } from '../shared/document-picker';
 import { formSignals } from '../../../shared/utils/form-state';
 import { KNOWLEDGE_STATUS, KNOWLEDGE_TYPE, RETRIEVAL_MODE } from '../../../shared/utils/labels';
 import { AgentDetailState } from './agent-detail.state';
 
-const SOURCE_TYPES: KnowledgeType[] = ['TEXT', 'FAQ', 'URL', 'FILE'];
-const ACCEPTED_FILES = '.pdf,.docx,.txt,.md,.markdown,.csv,.json,.html,.htm';
-const FILE_EXTENSION = /\.(?:pdf|docx|txt|md|markdown|csv|json|html?)$/i;
-const FILE_LIMIT = 10 * 1024 * 1024;
+const SOURCE_TYPES: KnowledgeType[] = ['TEXT', 'FAQ', 'URL'];
 
 function faqForm(item: FaqItem = { question: '', answer: '' }) {
   return new FormGroup({
@@ -37,7 +37,7 @@ interface SourceEditor {
 @Component({
   selector: 'app-agent-knowledge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FileSizePipe, NumberPipe, EmptyState, ErrorState, Skeleton, StatusPill],
+  imports: [DocumentPicker, ReactiveFormsModule, FileSizePipe, NumberPipe, EmptyState, ErrorState, Skeleton, StatusPill],
   host: { '(window:beforeunload)': 'beforeUnload($event)' },
   templateUrl: './agent-knowledge.html',
 })
@@ -55,13 +55,18 @@ export class AgentKnowledge {
   protected readonly types = KNOWLEDGE_TYPE;
   protected readonly statuses = KNOWLEDGE_STATUS;
   protected readonly retrievalModes = RETRIEVAL_MODE;
-  protected readonly acceptedFiles = ACCEPTED_FILES;
+  protected readonly documents = inject(ActivatedRoute).snapshot.data['tab'] === 'documents';
+  protected readonly picker = viewChild(DocumentPicker);
+  protected readonly queue = signal<readonly DraftDocument[]>([]);
+  protected readonly uploadErrors = signal<string[]>([]);
   protected readonly sources = signal<KnowledgeSource[]>([]);
   protected readonly loading = signal(true);
   protected readonly listError = signal<string | null>(null);
   protected readonly pending = computed(() => this.sources().some(({ status }) => status === 'PENDING' || status === 'PROCESSING'));
   protected readonly editor = signal<SourceEditor | null>(null);
-  protected readonly file = signal<File | null>(null);
+  protected readonly visible = computed(() => this.sources().filter((s) =>
+    this.documents ? s.type === 'FILE' || s.type === 'TEXT' : s.type !== 'FILE',
+  ));
   protected readonly uploadProgress = signal<number | null>(null);
   protected readonly editorError = signal<string | null>(null);
   protected readonly working = signal<string | null>(null);
@@ -89,7 +94,7 @@ export class AgentKnowledge {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.detail.deleted() && !!this.editor() && this.formState.dirty();
+    return !this.detail.deleted() && (!!this.queue().length || !!this.picker()?.unsaved() || (!!this.editor() && this.formState.dirty()));
   }
 
   protected beforeUnload(event: BeforeUnloadEvent): void {
@@ -168,10 +173,41 @@ export class AgentKnowledge {
     items.markAsDirty();
   }
 
-  protected selectFile(input: HTMLInputElement): void {
-    this.file.set(input.files?.[0] ?? null);
-    this.form.markAsDirty();
-    this.editorError.set(null);
+  protected async upload(): Promise<void> {
+    const id = this.agentId();
+    if (!id || this.working() || this.detail.busy() || !this.queue().length) return;
+    this.working.set('upload');
+    this.detail.busy.set(true);
+    this.uploadErrors.set([]);
+    try {
+      for (const item of this.queue()) {
+        if (this.destroyRef.destroyed || this.agentId() !== id) break;
+        this.uploadProgress.set(null);
+        try {
+          const source = item.file
+            ? await firstValueFrom(this.api.uploadFile(id, item.file).pipe(
+              tap((event) => {
+                if (event.type === HttpEventType.UploadProgress && event.total) {
+                  this.uploadProgress.set(Math.round((event.loaded / event.total) * 100));
+                }
+              }),
+              filter((event) => event.type === HttpEventType.Response),
+              map((event) => event.body),
+            ))
+            : await firstValueFrom(this.api.createText(id, item.name, item.content));
+          if (this.destroyRef.destroyed || this.agentId() !== id) break;
+          if (source) this.setSources(id, [source, ...this.sources().filter((s) => s.id !== source.id)]);
+          this.queue.update((items) => items.filter((d) => d.id !== item.id));
+        } catch (err) {
+          this.uploadErrors.update((errors) => [...errors, item.name + ' — ' + apiErrorMessage(err, 'Upload failed.')]);
+        }
+      }
+      if (!this.queue().length) this.toast.success('Documents added');
+      this.refresh(true);
+    } finally {
+      this.working.set(null);
+      this.detail.busy.set(false);
+    }
   }
 
   protected async save(): Promise<void> {
@@ -301,7 +337,6 @@ export class AgentKnowledge {
       enabled: original?.enabled ?? true,
       items: original?.items ?? (type === 'FAQ' ? [{ question: '', answer: '' }] : []),
     });
-    this.file.set(null);
     this.editorError.set(null);
     this.uploadProgress.set(null);
     this.editor.set({ type, original });
@@ -325,13 +360,8 @@ export class AgentKnowledge {
           // The same message covers missing or invalid URLs.
         }
         return 'Enter a full HTTP or HTTPS page URL.';
-      case 'FILE': {
-        if (editor.original) return null;
-        const file = this.file();
-        if (!file) return 'Choose a file to upload.';
-        return file.size && file.size <= FILE_LIMIT && FILE_EXTENSION.test(file.name)
-          ? null : 'Choose a supported, non-empty file up to 10 MB.';
-      }
+      case 'FILE':
+        return null;
     }
   }
 
@@ -357,19 +387,8 @@ export class AgentKnowledge {
         return firstValueFrom(this.api.createFaq(id, name, items));
       case 'URL':
         return firstValueFrom(this.api.createUrl(id, url, name || undefined));
-      case 'FILE': {
-        const file = this.file();
-        if (!file) return null;
-        return firstValueFrom(this.api.uploadFile(id, file, name || undefined).pipe(
-          tap((event) => {
-            if (event.type === HttpEventType.UploadProgress && event.total) {
-              this.uploadProgress.set(Math.round((event.loaded / event.total) * 100));
-            }
-          }),
-          filter((event) => event.type === HttpEventType.Response),
-          map(({ body }) => body),
-        ));
-      }
+      case 'FILE':
+        return null;
     }
   }
 }

@@ -1,5 +1,5 @@
 <a
-  routerLink="/conversations"
+  [routerLink]="backLink"
   queryParamsHandling="preserve"
   class="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink"
 >
@@ -83,6 +83,13 @@
                 }
                 @if (hasMetadata(message.metadata)) {
                   <div class="mt-3 flex flex-wrap items-center gap-2">
+                    @for (action of message.metadata?.actions; track $index) {
+                      <app-status-pill
+                        [tone]="action.ok ? 'live' : 'warn'"
+                        [icon]="action.ok ? 'bi-check-lg' : 'bi-exclamation-triangle'"
+                        [label]="action.ok ? action.name : action.name + ' failed'"
+                      />
+                    }
                     @if (message.metadata?.fallback) {
                       <app-status-pill tone="warn" label="Fallback response" />
                     }

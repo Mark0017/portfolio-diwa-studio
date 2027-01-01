@@ -1,4 +1,10 @@
 @if (detail.agent(); as agent) {
+  @if (tab === 'security') {
+    <app-security-activity />
+  }
+  @if (tab === 'ai-models') {
+    <app-model-connections />
+  }
   @if (needsCatalog) {
     @if (catalogStore.error(); as catalogError) {
       <app-error-state title="Could not load available models" [message]="catalogError" (retry)="catalogStore.ensure()" />
@@ -17,9 +23,9 @@
             <section class="form-section">
               <div>
                 <h2 class="form-section-title">Agent profile</h2>
-                <p class="form-section-text">The details visitors see when this agent is listed on the portfolio.</p>
+                <p class="form-section-text">The agent's name, language and contact, then the details visitors see when it is listed on the portfolio.</p>
               </div>
-              <app-basics-fields [group]="forms.basics" [categories]="categories()" />
+              <app-basics-fields [group]="forms.basics" [categories]="categories()" [agent]="agent" />
             </section>
             <section class="form-section">
               <div>
@@ -46,6 +52,11 @@
                 }
               </div>
             </section>
+            <details class="border-t border-line">
+              <summary class="cursor-pointer p-5 text-sm font-semibold text-signal-ink">Widget appearance and suggested questions</summary>
+              <app-appearance-fields [group]="forms.appearance" [agentName]="agent.name"
+                [avatarUrl]="agent.avatarUrl" [voiceEnabled]="agent.config.voice.enabled" />
+            </details>
           }
           @case ('personality') {
             @if (catalogStore.catalog(); as catalog) {
@@ -53,28 +64,26 @@
             }
           }
           @case ('instructions') {
-            <app-instructions-fields [group]="forms.instructions" />
+            <app-instructions-fields [group]="forms.instructions" [compact]="true" />
           }
-          @case ('model') {
+          @case ('ai-models') {
             @if (catalogStore.catalog(); as catalog) {
-              @if (!agent.modelAllowed) {
-                <p class="mx-6 mt-6 rounded-lg bg-amber-wash p-3 text-sm text-amber-ink" role="status">
-                  The saved model {{ agent.config.model }} is outside the server's current model list. Select an available model to update these settings.
-                </p>
-              }
-              <app-model-fields [group]="forms.model" [catalog]="catalog" />
+              <details>
+                <summary class="cursor-pointer p-5 text-sm font-semibold">Gemini chat settings, output limits and memory</summary>
+                @if (!agent.modelAllowed) {
+                  <p class="mx-6 rounded-lg bg-amber-wash p-3 text-sm text-amber-ink" role="status">
+                    Choose an available Gemini model to replace {{ agent.config.model }}.
+                  </p>
+                }
+                <app-model-fields [group]="forms.model" [catalog]="catalog" />
+              </details>
+              <details class="border-t border-line">
+                <summary class="cursor-pointer p-5 text-sm font-semibold">Voice model, greeting and call settings</summary>
+                <app-voice-fields [group]="forms.voice" [catalog]="catalog" />
+              </details>
             }
           }
-          @case ('voice') {
-            @if (catalogStore.catalog(); as catalog) {
-              <app-voice-fields [group]="forms.voice" [catalog]="catalog" />
-            }
-          }
-          @case ('appearance') {
-            <app-appearance-fields [group]="forms.appearance" [agentName]="agent.name"
-              [avatarUrl]="agent.avatarUrl" [voiceEnabled]="agent.config.voice.enabled" />
-          }
-          @case ('deployment') {
+          @case ('security') {
             <app-deployment-fields [group]="forms.deployment" [voiceEnabled]="agent.config.voice.enabled"
               [canFeature]="agent.status === 'ACTIVE'" />
           }
@@ -87,17 +96,11 @@
     </form>
   }
 
-  @if (tab === 'voice' || tab === 'personality') {
-    <section class="panel mt-4 flex flex-wrap items-center justify-between gap-3 p-5">
-      <div>
-        <h2 class="panel-title">Test voice</h2>
-        <p class="mt-1 text-sm text-ink-2">Try a microphone session with the saved voice settings.</p>
-      </div>
-      <a routerLink="../playground" [queryParams]="{ mode: 'voice' }" class="btn btn-sm btn-quiet"><i class="bi bi-mic" aria-hidden="true"></i> Voice playground</a>
-    </section>
+  @if (tab === 'instructions') {
+    <div class="mt-4"><app-agent-knowledge /></div>
   }
 
-  @if (tab === 'deployment') {
+  @if (tab === 'security') {
     <div class="mt-4 grid gap-4">
       @for (item of targets(); track item.target) {
         <section class="panel min-w-0">

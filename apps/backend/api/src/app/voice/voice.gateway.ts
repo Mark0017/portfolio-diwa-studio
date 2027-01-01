@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { AgentLoaderService } from '../agents/agent-loader.service';
 import { UsageService } from '../analytics/usage.service';
+import { ModelKeysService } from '../agents/model-keys.service';
 import { SupabaseJwtService } from '../auth/supabase-jwt.service';
 import { isOriginAllowed } from '../common/utils/domains';
 import { clientIp, requestOrigin } from '../common/utils/http';
@@ -13,6 +14,7 @@ import { DeploymentAccessService } from '../deployments/deployment-access.servic
 import { TARGET_TO_SOURCE } from '../deployments/deployment.types';
 import { SessionTokenService } from '../deployments/session-token.service';
 import { GeminiService } from '../gemini/gemini.service';
+import { IntegrationsService } from '../integrations/integrations.service';
 import { RetrievalService } from '../knowledge/retrieval.service';
 import { VoiceSession, type VoiceSessionParams } from './voice-session';
 
@@ -50,6 +52,8 @@ export class VoiceGateway implements OnApplicationShutdown {
     private readonly retrieval: RetrievalService,
     private readonly conversations: ConversationsService,
     private readonly usage: UsageService,
+    private readonly integrations: IntegrationsService,
+    private readonly modelKeys: ModelKeysService,
   ) {}
 
   attach(server: Server): void {
@@ -135,12 +139,22 @@ export class VoiceGateway implements OnApplicationShutdown {
     message: StartMessage,
     onEnd: () => void,
   ): Promise<VoiceSession | undefined> {
+    let session: VoiceSession | undefined;
     try {
       const params = await this.authorize(message, req);
-      const session = new VoiceSession(
+      const key = params.agent.modelKeys.find((k) => k.channel === 'VOICE');
+      const apiKey = key ? await this.modelKeys.read(params.agent.id, key) : undefined;
+      session = new VoiceSession(
         ws,
         params,
-        { gemini: this.gemini, retrieval: this.retrieval, conversations: this.conversations, usage: this.usage },
+        {
+          gemini: this.gemini,
+          apiKey,
+          retrieval: this.retrieval,
+          conversations: this.conversations,
+          usage: this.usage,
+          integrations: this.integrations,
+        },
         onEnd,
       );
       await session.start();
@@ -148,9 +162,10 @@ export class VoiceGateway implements OnApplicationShutdown {
     } catch (error) {
       const status = error instanceof HttpException ? error.getStatus() : 500;
       const body = error instanceof HttpException ? (error.getResponse() as { message?: string; code?: string }) : undefined;
-      const msg = body?.message ?? (error as Error).message ?? 'Could not start the voice session.';
+      const msg = status >= 500 ? 'Could not start the voice session. Check the voice provider settings.' : body?.message ?? 'Voice access denied.';
       send(ws, { type: 'error', code: body?.code ?? (status === 500 ? 'START_FAILED' : String(status)), message: msg });
-      ws.close(status === 401 || status === 403 ? 4403 : 4500);
+      if (session) await session.close(4500);
+      else ws.close(status === 401 || status === 403 ? 4403 : 4500);
       return undefined;
     }
   }

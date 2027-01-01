@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink, ActivatedRoute } from '@angular/router';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { FormGroup } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { firstValueFrom, switchMap, tap, type Observable } from 'rxjs';
 import { apiErrorMessage } from '../../../core/http/api-error';
 import { ModelCatalogStore } from '../../../core/state/model-catalog.store';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -46,6 +47,9 @@ import { ModelFields } from '../shared/model-fields';
 import { PersonalityFields } from '../shared/personality-fields';
 import { VoiceFields } from '../shared/voice-fields';
 import type { SettingsTab } from './agent-detail.routes';
+import { AgentKnowledge } from './agent-knowledge';
+import { ModelConnections } from './model-connections';
+import { SecurityActivity } from './security-activity';
 import { AgentDetailState } from './agent-detail.state';
 
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -54,7 +58,7 @@ const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
   selector: 'app-agent-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink, AgentAvatar, AppearanceFields, BasicsFields, CodeBlock, DeploymentFields, ErrorState,
+    AgentKnowledge, ModelConnections, SecurityActivity, AgentAvatar, AppearanceFields, BasicsFields, CodeBlock, DeploymentFields, ErrorState,
     InstructionsFields, ModelFields, PersonalityFields, SaveBar, Skeleton, StatusPill, VoiceFields,
   ],
   host: { '(window:beforeunload)': 'beforeUnload($event)' },
@@ -68,7 +72,7 @@ export class AgentSettings {
   protected readonly catalogStore = inject(ModelCatalogStore);
   protected readonly tab = inject(ActivatedRoute).snapshot.data['tab'] as SettingsTab;
   /** Tabs that render model or voice options from the server's catalog. */
-  protected readonly needsCatalog = this.tab === 'model' || this.tab === 'voice' || this.tab === 'personality';
+  protected readonly needsCatalog = this.tab === 'ai-models' || this.tab === 'personality';
 
   protected readonly forms = {
     basics: createBasicsForm(),
@@ -79,7 +83,15 @@ export class AgentSettings {
     appearance: createAppearanceForm(),
     deployment: createDeploymentForm(),
   };
-  private readonly form = this.forms[this.tab];
+  private readonly knowledge = viewChild(AgentKnowledge);
+  private readonly connections = viewChild(ModelConnections);
+  private readonly form = {
+    basics: new FormGroup({ basics: this.forms.basics, appearance: this.forms.appearance }),
+    personality: this.forms.personality,
+    instructions: this.forms.instructions,
+    'ai-models': new FormGroup({ model: this.forms.model, voice: this.forms.voice }),
+    security: this.forms.deployment,
+  }[this.tab];
   private readonly formState = formSignals<unknown>(this.form);
   protected readonly basics = formSignals(this.forms.basics).value;
   protected readonly saving = signal(false);
@@ -122,7 +134,7 @@ export class AgentSettings {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.detail.deleted() && this.dirty();
+    return !this.detail.deleted() && (this.dirty() || !!this.knowledge()?.hasUnsavedChanges() || !!this.connections()?.unsaved());
   }
 
   protected beforeUnload(event: BeforeUnloadEvent): void {
@@ -175,7 +187,7 @@ export class AgentSettings {
       this.detail.setAvatar(agent.id, avatarUrl);
       if (this.detail.agent()?.id === agent.id && !this.destroyRef.destroyed) {
         this.forms.basics.controls.avatarUrl.reset(avatarUrl);
-        if (Object.values(this.forms.basics.controls).every((field) => field.pristine)) this.form.markAsPristine();
+        if (Object.values(this.forms.basics.controls).every((field) => field.pristine)) this.forms.basics.markAsPristine();
       }
       this.toast.success('Avatar uploaded');
     } catch (err) {
@@ -191,32 +203,47 @@ export class AgentSettings {
     this.avatarError.set(null);
     const { config, deployment } = agent;
     switch (this.tab) {
-      case 'basics': this.forms.basics.reset(basicsFromAgent(agent)); break;
+      case 'basics':
+        this.forms.basics.reset(basicsFromAgent(agent));
+        this.forms.appearance.reset(appearanceFromSettings(config.appearance));
+        break;
       case 'personality': this.forms.personality.reset(personalityFromConfig(config)); break;
       case 'instructions': this.forms.instructions.reset(instructionsFromConfig(config)); break;
-      case 'model': this.forms.model.reset(modelFromConfig(config)); break;
-      case 'voice': this.forms.voice.reset(voiceFromSettings(config.voice)); break;
-      case 'appearance': this.forms.appearance.reset(appearanceFromSettings(config.appearance)); break;
-      case 'deployment': this.forms.deployment.reset(deploymentFromAgent(deployment)); break;
+      case 'ai-models':
+        this.forms.model.reset(modelFromConfig(config));
+        this.forms.voice.reset(voiceFromSettings(config.voice));
+        break;
+      case 'security': this.forms.deployment.reset(deploymentFromAgent(deployment)); break;
     }
+  }
+
+  private saveAppearance(id: string): Observable<AgentDetail> {
+    return this.api.updateConfig(id, { appearance: toAppearancePayload(this.forms.appearance.getRawValue()) });
   }
 
   private update(agent: AgentDetail): Observable<AgentDetail> {
     const { id } = agent;
     switch (this.tab) {
       case 'basics':
-        return this.api.update(id, toUpdateAgent(this.forms.basics.getRawValue()));
+        if (!this.forms.appearance.dirty) return this.api.update(id, toUpdateAgent(this.forms.basics.getRawValue()));
+        if (!this.forms.basics.dirty) return this.saveAppearance(id);
+        return this.api.update(id, toUpdateAgent(this.forms.basics.getRawValue())).pipe(
+          tap((saved) => {
+            this.detail.update(saved);
+            this.forms.basics.markAsPristine();
+          }),
+          switchMap(() => this.saveAppearance(id)),
+        );
       case 'personality':
         return this.api.updateConfig(id, toPersonalityPayload(this.forms.personality.getRawValue()));
       case 'instructions':
         return this.api.updateConfig(id, toInstructionsPayload(this.forms.instructions.getRawValue()));
-      case 'model':
-        return this.api.updateConfig(id, toModelPayload(this.forms.model.getRawValue(), this.catalogStore.catalog()));
-      case 'voice':
-        return this.api.updateConfig(id, { voice: toVoicePayload(this.forms.voice.getRawValue()) });
-      case 'appearance':
-        return this.api.updateConfig(id, { appearance: toAppearancePayload(this.forms.appearance.getRawValue()) });
-      case 'deployment': {
+      case 'ai-models':
+        return this.api.updateConfig(id, {
+          ...(this.forms.model.dirty ? toModelPayload(this.forms.model.getRawValue(), this.catalogStore.catalog()) : {}),
+          ...(this.forms.voice.dirty ? { voice: toVoicePayload(this.forms.voice.getRawValue()) } : {}),
+        });
+      case 'security': {
         const body = toDeploymentPayload(this.forms.deployment.getRawValue());
         if (body.portfolioFeatured === agent.deployment.portfolioFeatured) delete body.portfolioFeatured;
         return this.api.updateDeployment(id, body);

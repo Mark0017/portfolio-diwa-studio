@@ -5,8 +5,6 @@ export interface VoiceSettings {
   enabled: boolean;
   liveModel: string;
   voiceName: string;
-  /** BCP-47 code such as "en-US"; null lets the model match the visitor. */
-  languageCode: string | null;
   speakGreeting: boolean;
   /** Spoken greeting; falls back to the agent's greeting message. */
   greetingText: string | null;
@@ -53,7 +51,6 @@ export interface DeploymentSettings {
 }
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-const LANG = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
@@ -74,7 +71,6 @@ export function sanitizeVoice(input: unknown, registry: ModelRegistry): VoiceSet
     enabled: bool(v['enabled'], false),
     liveModel: pick(v['liveModel'], liveIds, registry.defaultLiveModel),
     voiceName: pick(v['voiceName'], voiceNames, 'Zephyr'),
-    languageCode: typeof v['languageCode'] === 'string' && LANG.test(v['languageCode']) ? v['languageCode'] : null,
     speakGreeting: bool(v['speakGreeting'], true),
     greetingText: text(v['greetingText'], 500),
     allowInterruptions: bool(v['allowInterruptions'], true),
@@ -94,8 +90,8 @@ export function sanitizeAppearance(input: unknown): AppearanceSettings {
     typeof value === 'string' && HEX.test(value) ? value.toLowerCase() : fallback;
   return {
     displayName: text(a['displayName'], 120),
-    primaryColor: color(a['primaryColor'], '#4f46e5'),
-    secondaryColor: color(a['secondaryColor'], '#06b6d4'),
+    primaryColor: color(a['primaryColor'], '#2f6fe0'),
+    secondaryColor: color(a['secondaryColor'], '#3cc6a0'),
     theme: pick(a['theme'], ['light', 'dark', 'auto'] as const, 'light'),
     background: typeof a['background'] === 'string' && HEX.test(a['background']) ? a['background'].toLowerCase() : null,
     bubbleStyle: pick(a['bubbleStyle'], ['rounded', 'soft', 'square'] as const, 'rounded'),

@@ -111,7 +111,7 @@
                 <td class="text-right">
                   <div class="relative flex items-center justify-end gap-1" data-row-menu>
                     <a [routerLink]="['/agents', agent.id, 'basics']" class="btn btn-ghost btn-sm" [attr.aria-label]="'Edit ' + agent.name">Edit</a>
-                    <a [routerLink]="['/agents', agent.id, 'playground']" class="btn btn-ghost btn-sm" [attr.aria-label]="'Test ' + agent.name">Test</a>
+                    <a [routerLink]="['/agents', agent.id, 'overview']" [queryParams]="{ test: 'chat' }" class="btn btn-ghost btn-sm" [attr.aria-label]="'Test ' + agent.name">Test</a>
                     <button
                       type="button"
                       class="btn btn-ghost btn-sm btn-square"
@@ -136,8 +136,8 @@
                         <button role="menuitem" type="button" class="row-menu-item" (click)="duplicate(agent)">
                           <i class="bi bi-copy" aria-hidden="true"></i> Duplicate
                         </button>
-                        <a role="menuitem" [routerLink]="['/agents', agent.id, 'deployment']" class="row-menu-item">
-                          <i class="bi bi-broadcast" aria-hidden="true"></i> Deployment
+                        <a role="menuitem" [routerLink]="['/agents', agent.id, 'security']" class="row-menu-item">
+                          <i class="bi bi-broadcast" aria-hidden="true"></i> Security &amp; deployment
                         </a>
                         <button role="menuitem" type="button" class="row-menu-item text-danger-ink" (click)="remove(agent)">
                           <i class="bi bi-trash3" aria-hidden="true"></i> Delete

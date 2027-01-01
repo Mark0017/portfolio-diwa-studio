@@ -77,13 +77,13 @@ export class ChatSession {
     return true;
   }
 
-  /** Adds a finished voice turn to the thread, so text and voice read as one conversation. */
-  addVoiceTurn(role: ChatMessage['role'], text: string): void {
+  /** Adds a finished turn of a voice conversation to the thread, so text and voice read as one conversation. */
+  addVoiceTurn(role: ChatMessage['role'], text: string, typed = false): void {
     const clean = text.trim();
     if (!clean) return;
     this.messages.update((list) => [
       ...list,
-      { id: uid(), role, text: clean, status: 'done', createdAt: Date.now(), voice: true },
+      { id: uid(), role, text: clean, status: 'done', createdAt: Date.now(), voice: !typed },
     ]);
     this.persist();
   }

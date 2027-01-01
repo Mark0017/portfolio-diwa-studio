@@ -22,7 +22,7 @@ export class AgentActions {
         status === 'ACTIVE' ? `${agent.name} is active` : `${agent.name} is inactive`,
         status === 'ACTIVE'
           ? 'It answers on every channel that is switched on in Deployment.'
-          : 'It no longer answers visitors. You can still test it in the playground.',
+          : 'It no longer answers visitors. You can still test it in the Try it panel.',
       );
       return updated;
     } catch (err) {
@@ -34,7 +34,7 @@ export class AgentActions {
   async duplicate(agent: { id: string; name: string }, open = true): Promise<AgentDetail | null> {
     try {
       const copy = await firstValueFrom(this.api.duplicate(agent.id));
-      this.toast.success('Agent duplicated', `"${copy.name}" was created as an inactive, private copy with the same knowledge.`);
+      this.toast.success('Agent duplicated', `"${copy.name}" was created as an inactive, private copy with the same knowledge and integrations.`);
       if (open) await this.router.navigate(['/agents', copy.id]);
       return copy;
     } catch (err) {
@@ -47,7 +47,7 @@ export class AgentActions {
     const confirmed = await this.confirm.confirm({
       title: `Delete ${agent.name}?`,
       message:
-        'This permanently deletes the agent with its configuration, knowledge sources and files, conversations and usage history. Live embeds stop working immediately.',
+        'This permanently deletes the agent with its configuration, knowledge sources and files, integrations, conversations and usage history. Live embeds stop working immediately.',
       confirmLabel: 'Delete agent',
       tone: 'danger',
       requireText: agent.name,

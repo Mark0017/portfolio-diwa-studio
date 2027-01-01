@@ -145,6 +145,12 @@
         </button>
       </div>
     }
+    @if (voiceActive() && voice.notice(); as notice) {
+      <div class="diwa-voice-issue" role="status">
+        <app-icon name="alert" [size]="15" class="mt-0.5" />
+        <p class="diwa-notice__text min-w-0 flex-1">{{ notice }}</p>
+      </div>
+    }
     @if (voice.issue(); as issue) {
       <div class="diwa-voice-issue" role="alert">
         <app-icon name="alert" [size]="15" class="mt-0.5" />
@@ -164,11 +170,12 @@
       (valueChange)="chat.draft.set($event)"
       [maxChars]="agent().limits.maxMessageChars"
       [sending]="chat.sending()"
-      [disabled]="chat.limitReached() || voiceActive()"
+      [disabled]="chat.limitReached()"
+      [holdSend]="voice.phase() === 'connecting'"
       [agentName]="name()"
       [placeholder]="
         voiceActive()
-          ? 'Voice conversation on. End it to type.'
+          ? 'Talk, or type a message…'
           : chat.limitReached()
             ? 'Start a new conversation to continue'
             : 'Type a message…'

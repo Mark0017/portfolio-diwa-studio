@@ -71,22 +71,29 @@ model AdminProfile {
 }
 
 model Agent {
-  id          String      @id @default(uuid()) @db.Uuid
-  name        String      @db.VarChar(120)
-  slug        String      @unique @db.VarChar(140)
-  description String?
-  avatarUrl   String?     @map("avatar_url")
-  category    String?     @db.VarChar(80)
-  useCase     String?     @map("use_case")
-  features    String[]    @default([])
-  status      AgentStatus @default(INACTIVE)
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  id           String      @id @default(uuid()) @db.Uuid
+  name         String      @db.VarChar(120)
+  slug         String      @unique @db.VarChar(140)
+  description  String?
+  avatarUrl    String?     @map("avatar_url")
+  category     String?     @db.VarChar(80)
+  useCase      String?     @map("use_case")
+  features     String[]    @default([])
+  /// BCP-47 code such as "en-US", for chat and voice; null matches the visitor.
+  language     String?     @db.VarChar(20)
+  /// The person responsible for this agent. Admin-only: never sent to visitors or to Gemini.
+  contactName  String?     @map("contact_name") @db.VarChar(120)
+  contactEmail String?     @map("contact_email") @db.VarChar(320)
+  status       AgentStatus @default(INACTIVE)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
 
   configuration    AgentConfiguration?
   deployment       AgentDeployment?
   knowledgeSources AgentKnowledgeSource[]
   knowledgeChunks  KnowledgeChunk[]
+  integrations     AgentIntegration[]
+  modelKeys        AgentModelKey[]
   conversations    Conversation[]
   usageLogs        UsageLog[]
 
@@ -94,6 +101,20 @@ model Agent {
   @@index([category])
   @@index([createdAt])
   @@map("agents")
+}
+
+/// Optional per-channel provider override. Empty means the platform's Gemini account.
+model AgentModelKey {
+  agentId   String              @map("agent_id") @db.Uuid
+  channel   ConversationChannel
+  provider  String              @db.VarChar(20)
+  model     String?             @db.VarChar(100)
+  sealedKey String              @map("sealed_key")
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, channel])
+  @@map("agent_model_keys")
 }
 
 /// Behaviour, model and presentation settings. One row per agent.
@@ -153,6 +174,46 @@ model AgentDeployment {
 
   @@index([isPublic, portfolioEnabled])
   @@map("agent_deployments")
+}
+
+/// An app the agent can act in while it talks with visitors (see integrations/providers.ts).
+model AgentIntegration {
+  id         String    @id @default(uuid()) @db.Uuid
+  agentId    String    @map("agent_id") @db.Uuid
+  provider   String    @db.VarChar(40)
+  name       String    @db.VarChar(80)
+  /// The owner's description of when the agent should use it.
+  whenToUse  String    @map("when_to_use") @db.VarChar(500)
+  /// Keys, URLs and options as JSON, encrypted with AES-256-GCM (integrations/settings-cipher.ts).
+  settings   String
+  enabled    Boolean   @default(true)
+  lastUsedAt DateTime? @map("last_used_at")
+  /// Why the latest use failed; cleared when it works again.
+  lastError  String?   @map("last_error") @db.VarChar(300)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId])
+  @@map("agent_integrations")
+}
+
+/// The Google account the owner signed in with. The Gmail, Calendar and Sheets integrations of every
+/// agent share it, so there is at most one row.
+model GoogleAccount {
+  id             String   @id @default("owner") @db.VarChar(20)
+  email          String   @db.VarChar(320)
+  /// What Google said the owner allowed.
+  scopes         String[] @default([])
+  /// The refresh token as JSON, encrypted like integration settings (integrations/settings-cipher.ts).
+  tokens         String
+  /// Google no longer accepts the saved sign-in; the owner has to connect again.
+  needsReconnect Boolean  @default(false) @map("needs_reconnect")
+  connectedAt    DateTime @default(now()) @map("connected_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("google_accounts")
 }
 
 model AgentKnowledgeSource {

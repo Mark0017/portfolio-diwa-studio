@@ -29,16 +29,24 @@ export function launcherLabel(custom: string | null, name: string, voiceEnabled:
   return custom?.trim() || `${voiceEnabled ? 'Talk to' : 'Chat with'} ${name}`;
 }
 
+/** Turns still shown as live: the unfinished one and whatever was typed or said after it. */
+export function liveEntries(entries: readonly TranscriptEntry[]): TranscriptEntry[] {
+  const at = entries.findIndex((e) => !e.final);
+  return at < 0 ? [] : entries.slice(at);
+}
+
 /**
- * Voice turns ready to be added to the chat thread: finished turns not committed yet, plus
- * unfinished ones once the conversation has ended. Turns without words are skipped.
+ * Voice turns ready to be added to the chat thread, in order: finished turns not committed yet up
+ * to the first unfinished one, or all of them once the conversation has ended. Turns without
+ * words are skipped.
  */
 export function turnsToCommit(
   entries: readonly TranscriptEntry[],
   committed: ReadonlySet<number>,
   ended: boolean,
 ): TranscriptEntry[] {
-  return entries.filter((e) => !committed.has(e.id) && !!e.text.trim() && (e.final || ended));
+  const ready = ended ? entries : entries.slice(0, entries.length - liveEntries(entries).length);
+  return ready.filter((e) => !committed.has(e.id) && !!e.text.trim());
 }
 
 /** Expiry (ms since epoch) of a session JWT, or null when it cannot be read. */

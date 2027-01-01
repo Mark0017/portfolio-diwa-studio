@@ -70,6 +70,11 @@ export class MicCapture {
     this.stream?.getAudioTracks().forEach((track) => (track.enabled = !muted));
   }
 
+  /** The microphone's name, as the browser's settings show it. */
+  get label(): string {
+    return this.stream?.getAudioTracks()[0]?.label ?? '';
+  }
+
   /** Input level 0–1 for the orb. */
   inputLevel(): number {
     return this.closed ? 0 : this.level.read();

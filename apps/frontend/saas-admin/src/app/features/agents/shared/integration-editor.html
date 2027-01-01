@@ -1,0 +1,234 @@
+@if (loadError(); as message) {
+  <app-error-state title="Integrations unavailable" [message]="message" (retry)="load()" />
+} @else if (!providers()) {
+  <app-skeleton [rows]="3" />
+} @else if (editing(); as current) {
+  @let provider = current.provider;
+  @if (notice(); as message) { <ng-container [ngTemplateOutlet]="noticeBox" [ngTemplateOutletContext]="{ $implicit: message }" /> }
+  <form [formGroup]="form" class="space-y-5" (ngSubmit)="save()" novalidate>
+    <div class="flex items-start gap-3">
+      <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-signal-wash text-xl text-signal-ink" aria-hidden="true">
+        <i class="bi" [class]="provider.icon"></i>
+      </span>
+      <div class="min-w-0">
+        <h3 #heading tabindex="-1" class="flex flex-wrap items-center gap-2 text-lg font-semibold">
+          {{ current.original ? 'Edit' : 'Connect' }} {{ provider.name }}
+          @if (provider.ownerOnly) { <app-status-pill tone="info" icon="bi-lock" label="Only you" /> }
+        </h3>
+        <p class="mt-1 max-w-[70ch] text-sm text-ink-2">{{ provider.setup }}</p>
+      </div>
+    </div>
+
+    <fieldset class="grid gap-5 md:grid-cols-2" formGroupName="settings" [disabled]="!!working()">
+      <legend class="sr-only">Connection</legend>
+      @for (field of fields(); track field.key) {
+        @let id = 'integration-' + field.key;
+        <div class="field">
+          @if (field.type === 'days') {
+            <span class="field-label" [id]="id">{{ field.label }}</span>
+          } @else {
+            <label class="field-label" [for]="id">
+              {{ field.label }}
+              @if (field.optional) { <span class="optional">Optional</span> }
+            </label>
+          }
+          @switch (field.type) {
+            @case ('select') {
+              <select class="select w-full" [id]="id" [formControlName]="field.key" [attr.aria-describedby]="id + '-hint'">
+                @for (option of field.options; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+              </select>
+            }
+            @case ('timezone') {
+              <select class="select w-full" [id]="id" [formControlName]="field.key" [attr.aria-describedby]="id + '-hint'">
+                @for (zone of timeZones; track zone) { <option [value]="zone">{{ zone }}</option> }
+              </select>
+            }
+            @case ('calendar') {
+              <select class="select w-full" [id]="id" [formControlName]="field.key" [attr.aria-describedby]="id + '-hint'">
+                @for (calendar of calendarChoices(valueOf(field.key)); track calendar.id) { <option [value]="calendar.id">{{ calendar.name }}</option> }
+              </select>
+            }
+            @case ('time') {
+              <input class="input w-full" type="time" [id]="id" [formControlName]="field.key" [attr.aria-describedby]="id + '-hint'" />
+            }
+            @case ('days') {
+              <div class="flex flex-wrap gap-x-4 gap-y-2 py-1.5" role="group" [attr.aria-labelledby]="id" [attr.aria-describedby]="id + '-hint'">
+                @for (day of weekdays; track day.value) {
+                  <label class="flex cursor-pointer items-center gap-1.5 text-sm">
+                    <input #box type="checkbox" class="checkbox checkbox-sm checkbox-primary" [checked]="hasDay(field.key, day.value)"
+                      (change)="setDay(field.key, day.value, box)" />
+                    {{ day.label }}
+                  </label>
+                }
+              </div>
+            }
+            @default {
+              <input class="input w-full" [id]="id" [formControlName]="field.key" [type]="field.secret ? 'password' : 'text'"
+                [attr.autocomplete]="field.secret ? 'new-password' : 'off'" spellcheck="false"
+                [placeholder]="current.original?.savedSecrets?.includes(field.key) ? 'Saved. Leave blank to keep it.' : field.placeholder"
+                [attr.aria-describedby]="id + '-hint'" />
+            }
+          }
+          <p class="field-hint" [id]="id + '-hint'">{{ field.hint }}</p>
+        </div>
+      }
+    </fieldset>
+
+    @if (problemWithGoogle(); as problem) {
+      <app-google-connect class="block" [status]="google()" [problem]="problem" [app]="provider.name" [canConnect]="!!agentId()" [busy]="!!working()"
+        (connect)="connectOpen()" (retry)="loadGoogle()" />
+      @if (error(); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+      <button type="button" class="btn btn-sm btn-quiet" [disabled]="!!working()" (click)="close()">Cancel</button>
+    } @else {
+      <fieldset class="grid gap-5 md:grid-cols-2" [disabled]="!!working()">
+        <legend class="sr-only">How the agent uses it</legend>
+        <div class="field">
+          <label class="field-label" for="integration-when">When should the agent use it?</label>
+          <textarea id="integration-when" class="textarea w-full" rows="3" formControlName="whenToUse" aria-describedby="integration-when-hint"></textarea>
+          <p id="integration-when-hint" class="field-hint">The agent follows this, so be specific.</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="integration-name">Name</label>
+          <input id="integration-name" class="input w-full" formControlName="name" autocomplete="off" aria-describedby="integration-name-hint" />
+          <p id="integration-name-hint" class="field-hint">Only you see this name.</p>
+        </div>
+      </fieldset>
+
+      @if (error(); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+      @if (result(); as tested) {
+        <p class="rounded-lg px-3 py-2 text-sm" [class]="tested.ok ? 'bg-live-wash text-live-ink' : 'bg-danger-wash text-danger-ink'" role="status">
+          <i class="bi" [class]="tested.ok ? 'bi-check-circle' : 'bi-exclamation-triangle'" aria-hidden="true"></i> {{ tested.message }}
+        </p>
+      }
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="submit" class="btn btn-sm btn-primary" [disabled]="!!working()">
+          @if (working() === 'save') { <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> }
+          {{ current.original ? 'Save changes' : 'Add integration' }}
+        </button>
+        <button type="button" class="btn btn-sm btn-quiet" [disabled]="!!working()" (click)="test()">
+          @if (working() === 'test') { <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> }
+          Test connection
+        </button>
+        <button type="button" class="btn btn-sm btn-quiet" [disabled]="!!working()" (click)="close()">Cancel</button>
+        @if (provider.testNote) {
+          <span class="text-sm text-ink-3">{{ provider.testNote }}</span>
+        }
+      </div>
+    }
+  </form>
+} @else if (picking()) {
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 #heading tabindex="-1" class="text-lg font-semibold">Add an integration</h3>
+        <p class="mt-1 text-sm text-ink-2">Google apps use your Google sign-in. The others need the app's own key or webhook address.</p>
+      </div>
+      <button type="button" class="btn btn-sm btn-quiet" (click)="close()">Cancel</button>
+    </div>
+    @for (group of groups(); track group.category) {
+      <section [attr.aria-label]="group.category">
+        <h4 class="mb-2 text-sm font-semibold text-ink-2">{{ group.category }}</h4>
+        @if (group.category === 'Google' && google(); as status) {
+          @if (status.account) {
+            <app-google-account class="mb-2.5 block" [status]="status" [canConnect]="!!agentId() && !!status.account.access.length" [busy]="!!working()"
+              (connect)="connectGoogle(status.account.access[0], null)" (disconnect)="disconnectGoogle()" />
+          }
+        }
+        <ul class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          @for (provider of group.providers; track provider.id) {
+            <li>
+              <button type="button" class="choice-card h-full w-full text-left" (click)="open(provider)">
+                <i class="bi text-xl text-signal-ink" [class]="provider.icon" aria-hidden="true"></i>
+                <span class="min-w-0">
+                  <span class="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                    {{ provider.name }}
+                    @if (provider.ownerOnly) { <app-status-pill tone="info" icon="bi-lock" label="Only you" /> }
+                  </span>
+                  <span class="mt-0.5 block text-sm text-ink-2">{{ provider.summary }}</span>
+                  @if (provider.google && google()?.configured === false) {
+                    <span class="mt-1.5 block"><app-status-pill tone="warn" label="Setup needed" /></span>
+                  }
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+} @else {
+  @if (notice(); as message) { <ng-container [ngTemplateOutlet]="noticeBox" [ngTemplateOutletContext]="{ $implicit: message }" /> }
+  @if (error(); as message) {
+    <p class="field-error mb-3" role="alert">{{ message }}</p>
+  }
+  @if (google(); as status) {
+    @if (status.account) {
+      <app-google-account class="mb-4 block" [status]="status" [canConnect]="!!agentId() && !!status.account.access.length" [busy]="!!working()"
+        (connect)="connectGoogle(status.account.access[0], null)" (disconnect)="disconnectGoogle()" />
+    }
+  }
+  @if (items().length) {
+    <h3 #heading tabindex="-1" class="sr-only">Integrations</h3>
+    <ul class="divide-y divide-line rounded-xl border border-line">
+      @for (item of items(); track item.id) {
+        @let provider = this.provider(item.provider);
+        <li class="flex flex-wrap items-center gap-3 px-4 py-3.5">
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-signal-wash text-signal-ink" aria-hidden="true">
+            <i class="bi" [class]="provider?.icon"></i>
+          </span>
+          <div class="min-w-0 flex-1 basis-56">
+            <p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+              <span class="break-words">{{ item.name }}</span>
+              @if (item.name !== provider?.name) { <span class="font-normal text-ink-3">{{ provider?.name }}</span> }
+              @if (provider?.ownerOnly) { <app-status-pill tone="info" icon="bi-lock" label="Only you" /> }
+              @if (item.needsSetup) {
+                <app-status-pill tone="danger" label="Enter its key again" />
+              } @else if (cannotReachGoogle(item)) {
+                <app-status-pill tone="danger" label="Reconnect Google" />
+              } @else if (item.lastError) {
+                <app-status-pill tone="warn" label="Last use failed" />
+              }
+            </p>
+            <p class="mt-0.5 break-words text-sm text-ink-2">{{ item.whenToUse }}</p>
+            @if (item.lastError) {
+              <p class="mt-0.5 break-words text-sm text-amber-ink">{{ item.lastError }}</p>
+            }
+            @if (sheetLink(item.settings); as link) {
+              <a class="link-signal mt-0.5 inline-block text-sm" [href]="link" target="_blank" rel="noopener noreferrer">Open the sheet</a>
+            }
+          </div>
+          <div class="flex items-center gap-2">
+            <input #toggle type="checkbox" class="toggle toggle-sm toggle-primary" [checked]="item.enabled" [disabled]="!!working()"
+              [attr.aria-label]="'Use ' + item.name" (change)="setEnabled(item, toggle)" />
+            @if (provider) {
+              <button type="button" class="btn btn-xs btn-quiet" [disabled]="!!working()" [attr.aria-label]="'Edit ' + item.name" (click)="open(provider, item)">Edit</button>
+            }
+            <button type="button" class="btn btn-xs btn-quiet text-danger-ink" [disabled]="!!working()" [attr.aria-label]="'Remove ' + item.name" (click)="remove(item)">
+              <i class="bi bi-trash3" aria-hidden="true"></i>
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+    <button type="button" class="btn btn-sm btn-quiet mt-4" [disabled]="items().length >= max || !!working()" (click)="pick()">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i> Add an integration
+    </button>
+  } @else {
+    <app-empty-state icon="bi-plug" title="No integrations yet"
+      message="Let the agent book meetings, alert your team, save leads or start a workflow. It can also read your email and track expenses, only for you.">
+      <button type="button" class="btn btn-primary btn-sm" (click)="pick()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add an integration</button>
+    </app-empty-state>
+  }
+}
+
+<ng-template #noticeBox let-notice>
+  <p class="mb-4 rounded-lg px-3 py-2 text-sm" [class]="notice.ok ? 'bg-live-wash text-live-ink' : 'bg-danger-wash text-danger-ink'"
+    [attr.role]="notice.ok ? 'status' : 'alert'">
+    <i class="bi" [class]="notice.ok ? 'bi-check-circle' : 'bi-exclamation-triangle'" aria-hidden="true"></i> {{ notice.message }}
+  </p>
+</ng-template>

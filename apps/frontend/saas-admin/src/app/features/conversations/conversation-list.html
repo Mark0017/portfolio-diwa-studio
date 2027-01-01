@@ -1,9 +1,14 @@
+@if (scopedId) {
+  <h2 class="section-title mb-4">Conversations</h2>
+} @else {
 <app-page-header
   title="Conversations"
   description="Review text and voice conversations across your agents."
 />
+}
 
 <div class="mb-5 flex flex-wrap items-end gap-3">
+  @if (!scopedId) {
   <label class="field min-w-40 flex-1 sm:flex-none">
     <span class="field-label">Agent</span>
     <select
@@ -20,6 +25,7 @@
       }
     </select>
   </label>
+  }
   <label class="field min-w-36 flex-1 sm:flex-none">
     <span class="field-label">Source</span>
     <select
@@ -98,7 +104,7 @@
   } @else {
     <div class="panel">
       <div class="overflow-x-auto">
-        <table class="data-table min-w-[44rem]">
+        <table class="data-table min-w-[40rem]">
           <caption class="sr-only">
             Conversations, most recent activity first
           </caption>
@@ -117,7 +123,8 @@
                 <td class="w-1/2 max-w-0">
                   <a
                     [routerLink]="['/conversations', conversation.id]"
-                    queryParamsHandling="preserve"
+                    [queryParams]="scopedId ? { fromAgent: scopedId } : {}"
+                    queryParamsHandling="merge"
                     class="flex items-center gap-3 rounded-sm hover:text-signal-ink"
                   >
                     <app-agent-avatar

@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsEmail,
   IsIn,
   IsInt,
   IsNumber,
@@ -16,6 +17,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { VOICE_LANGUAGES } from '../../gemini/model-registry';
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -24,7 +26,6 @@ export class VoiceSettingsDto {
   @IsOptional() @IsBoolean() enabled?: boolean;
   @IsOptional() @IsString() @MaxLength(100) liveModel?: string;
   @IsOptional() @IsString() @MaxLength(60) voiceName?: string;
-  @IsOptional() @IsString() @MaxLength(20) languageCode?: string | null;
   @IsOptional() @IsBoolean() speakGreeting?: boolean;
   @IsOptional() @IsString() @MaxLength(500) greetingText?: string | null;
   @IsOptional() @IsBoolean() allowInterruptions?: boolean;
@@ -102,6 +103,9 @@ export class UpdateAgentDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(80) category?: string | null;
   @IsOptional() @IsString() @MaxLength(2000) useCase?: string | null;
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(160, { each: true }) features?: string[];
+  @IsOptional() @IsIn(VOICE_LANGUAGES.map((l) => l.code)) language?: string | null;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(120) contactName?: string | null;
+  @IsOptional() @Transform(trim) @IsEmail() @MaxLength(320) contactEmail?: string | null;
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE']) status?: 'ACTIVE' | 'INACTIVE';
 }
 

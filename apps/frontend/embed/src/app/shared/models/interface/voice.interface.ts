@@ -20,6 +20,8 @@ export interface TranscriptEntry {
   /** No more text will be appended (turn finished or interrupted). */
   final: boolean;
   interrupted: boolean;
+  /** The visitor typed it during the call instead of saying it. */
+  typed?: boolean;
 }
 
 /** First message on the socket: visitor session token, or owner playground credentials. */

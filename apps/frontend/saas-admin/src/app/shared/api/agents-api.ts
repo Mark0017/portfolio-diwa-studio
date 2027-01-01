@@ -6,6 +6,7 @@ import { toParams } from '../../core/http/params';
 import type {
   AgentDetail,
   AgentListQuery,
+  AgentModelKey,
   AgentStatus,
   AgentSummary,
   CreateAgent,
@@ -47,6 +48,10 @@ export class AgentsApi {
 
   updateConfig(id: string, body: UpdateConfig): Observable<AgentDetail> {
     return this.http.patch<AgentDetail>(`${this.base}/agents/${id}/config`, body);
+  }
+
+  setModelKey(id: string, body: AgentModelKey & { apiKey?: string } | { channel: AgentModelKey['channel']; provider: 'default' }): Observable<AgentDetail> {
+    return this.http.patch<AgentDetail>(`${this.base}/agents/${id}/model-key`, body);
   }
 
   updateDeployment(id: string, body: UpdateDeployment): Observable<AgentDetail> {

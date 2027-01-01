@@ -18,10 +18,10 @@ export class VoiceThread {
   /**
    * Adds finished voice turns to the thread, each once, and lets the chat continue the
    * conversation a voice session started. Call from an effect; `showText` is whether voice
-   * transcripts are shown.
+   * transcripts are shown (what the visitor typed always is).
    */
   sync(showText: boolean): void {
-    const entries = this.voice.transcript();
+    const entries = this.voice.transcript().filter((e) => showText || e.typed);
     const phase = this.voice.phase();
     const conversationId = this.voice.conversationId();
     untracked(() => {
@@ -29,11 +29,10 @@ export class VoiceThread {
         this.lastConversationId = conversationId;
         this.chat.adoptConversation(conversationId);
       }
-      if (!showText) return;
       const ended = phase !== 'connecting' && phase !== 'connected';
       for (const turn of turnsToCommit(entries, this.committed, ended)) {
         this.committed.add(turn.id);
-        this.chat.addVoiceTurn(turn.role, turn.text);
+        this.chat.addVoiceTurn(turn.role, turn.text, !!turn.typed);
       }
     });
   }

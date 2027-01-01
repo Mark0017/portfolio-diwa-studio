@@ -1,12 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild, type ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, inject, model, signal, viewChild, type ElementRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/http/api-error';
 import { PlaygroundApi } from '../../../shared/api/playground-api';
 import type { StreamDone, StreamEvent } from '../../../shared/models';
 import { NumberPipe } from '../../../shared/pipes/format.pipes';
-import { EmptyState } from '../../../shared/ui/empty-state';
 import { RichText } from '../../../shared/ui/rich-text';
 import { RETRIEVAL_MODE } from '../../../shared/utils/labels';
 import { AgentDetailState } from './agent-detail.state';
@@ -26,22 +24,23 @@ const MAX_MESSAGE_LENGTH = 20_000;
 @Component({
   selector: 'app-agent-playground',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ReactiveFormsModule, NumberPipe, EmptyState, RichText, VoicePlayground],
+  imports: [ReactiveFormsModule, NumberPipe, RichText, VoicePlayground],
   templateUrl: './agent-playground.html',
 })
 export class AgentPlayground {
   private readonly api = inject(PlaygroundApi);
   private readonly injector = inject(Injector);
-  private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
+  private readonly detail = inject(AgentDetailState);
   private readonly transcript = viewChild<ElementRef<HTMLElement>>('transcript');
   private controller: AbortController | null = null;
   private nextId = 0;
   private conversationId?: string;
   private scrollScheduled = false;
 
-  protected readonly agent = inject(AgentDetailState).agent;
-  protected readonly voice = computed(() => this.queryParams()?.get('mode') === 'voice');
+  protected readonly agent = this.detail.agent;
+  readonly voice = model(false);
   protected readonly input = new FormControl('', { nonNullable: true });
+  protected readonly draft = toSignal(this.input.valueChanges, { initialValue: '' });
   protected readonly turns = signal<ChatTurn[]>([]);
   protected readonly streaming = signal(false);
   protected readonly retrievalModes = RETRIEVAL_MODE;
@@ -127,6 +126,7 @@ export class AgentPlayground {
       case 'done':
         this.conversationId = event.conversationId;
         this.updateTurn(id, (turn) => ({ ...turn, reply: event.text, result: event }));
+        this.detail.refreshActivity();
         this.scrollToLatest();
         break;
       case 'error':

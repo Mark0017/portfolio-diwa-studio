@@ -9,7 +9,7 @@ import { RuntimeErrorFilter } from './runtime-error.filter';
 import { streamRuntime } from './stream-response';
 
 /**
- * Owner-only testing against the real runtime and Gemini. Works for inactive and
+ * Owner-only testing with the agent’s saved provider. Works for inactive and
  * undeployed agents; conversations are recorded with source PLAYGROUND.
  */
 @Controller('admin/agents/:agentId/playground')
